@@ -35,7 +35,7 @@ class Database
             $this->username = "if0_43721320";
 
             // GANTI DENGAN PASSWORD DATABASE INFINITYFREE TERBARU
-            $this->password = "MASUKKAN_PASSWORD_INFINITYFREE";
+            $this->password = "fPQO6B5vyK";
 
             $this->dbname = "if0_43721320_db_kas_mahasiswa";
         }
