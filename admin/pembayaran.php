@@ -1,8 +1,10 @@
 <?php
 session_start();
 
-// BASE URL PROJECT
-$baseProject = '/smart_kas_mahasiswa/';
+// BASE URL OTOMATIS UNTUK LOCALHOST DAN HOSTING
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+$baseProject = rtrim(str_replace('\\', '/', dirname($scriptDir)), '/');
+$baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
 $baseAdmin = $baseProject . 'admin/';
 
 // CEK LOGIN
@@ -17,18 +19,15 @@ if (($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-// KONEKSI DATABASE
+// KONEKSI DATABASE LOCALHOST DAN HOSTING
 require_once __DIR__ . '/../config/koneksi.php';
 
-$pdo = new PDO(
-    "mysql:host=localhost;port=3306;dbname=db_kas_mahasiswa;charset=utf8mb4",
-    "root",
-    "",
-    [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]
-);
+$db = new Database();
+
+$reflection = new ReflectionClass($db);
+$property = $reflection->getProperty('db');
+$property->setAccessible(true);
+$pdo = $property->getValue($db);
 
 // FUNGSI
 function aman($data)
@@ -44,6 +43,8 @@ function rupiah($angka)
 // MEMBUAT URL BUKTI TRANSFER
 function urlBukti($path)
 {
+    global $baseProject;
+
     $path = trim((string)$path);
 
     if ($path === '') {
@@ -58,7 +59,7 @@ function urlBukti($path)
         $path = 'uploads/pembayaran/' . basename($path);
     }
 
-    return '/smart_kas_mahasiswa/' . $path;
+    return $baseProject . $path;
 }
 
 // TOKEN KEAMANAN

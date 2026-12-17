@@ -1,27 +1,28 @@
 <?php
 session_start();
 
-if (!isset($_SESSION['login']) || $_SESSION['login'] !== true || $_SESSION['role'] !== 'admin') {
-    header("Location: ../mahasiswa/login.php");
+// BASE URL OTOMATIS UNTUK LOCALHOST DAN HOSTING
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+$baseProject = rtrim(str_replace('\\', '/', dirname($scriptDir)), '/');
+$baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
+$baseAdmin = $baseProject . 'admin/';
+
+// CEK LOGIN
+if (!isset($_SESSION['login']) || $_SESSION['login'] !== true || ($_SESSION['role'] ?? '') !== 'admin') {
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
-$baseProject = '/smart_kas_mahasiswa/';
-$baseAdmin = $baseProject . 'admin/';
+// KONEKSI DATABASE
+require_once __DIR__ . '/../config/koneksi.php';
 
-$pdo = new PDO(
-    "mysql:host=localhost;dbname=db_kas_mahasiswa;charset=utf8mb4",
-    "root",
-    "",
-    [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]
-);
+$db = new Database();
+$reflection = new ReflectionClass($db);
+$property = $reflection->getProperty('db');
+$property->setAccessible(true);
+$pdo = $property->getValue($db);
 
-$error = '';
-$success = '';
-
+// FUNGSI
 function rupiah($angka) {
     return 'Rp ' . number_format((float)$angka, 0, ',', '.');
 }
@@ -54,6 +55,9 @@ function hitungSaldoKas($pdo) {
         'saldo' => $totalPemasukan - $totalPengeluaran
     ];
 }
+
+$error = '';
+$success = '';
 
 // =========================
 // PROSES TAMBAH DAN HAPUS
@@ -232,49 +236,49 @@ $jumlahPengeluaran = count($dataPengeluaran);
                 <ul class="nav sidebar-menu flex-column" role="menu">
 
                     <li class="nav-item">
-                        <a href="dashboard.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>dashboard.php" class="nav-link">
                             <i class="nav-icon bi bi-speedometer2"></i>
                             <p>Dashboard</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="mahasiswa.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>mahasiswa.php" class="nav-link">
                             <i class="nav-icon bi bi-people"></i>
                             <p>Data Mahasiswa</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="kas_mingguan.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>kas_mingguan.php" class="nav-link">
                             <i class="nav-icon bi bi-calendar-check"></i>
                             <p>Kas Mingguan</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="pembayaran.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>pembayaran.php" class="nav-link">
                             <i class="nav-icon bi bi-cash-stack"></i>
                             <p>Pembayaran</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="pengeluaran.php" class="nav-link active">
+                        <a href="<?= $baseAdmin ?>pengeluaran.php" class="nav-link active">
                             <i class="nav-icon bi bi-wallet2"></i>
                             <p>Pengeluaran Kas</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="laporan.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>laporan.php" class="nav-link">
                             <i class="nav-icon bi bi-file-earmark-bar-graph"></i>
                             <p>Laporan Kas</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="profil.php" class="nav-link">
+                        <a href="<?= $baseAdmin ?>profil.php" class="nav-link">
                             <i class="nav-icon bi bi-person-circle"></i>
                             <p>Profil</p>
                         </a>

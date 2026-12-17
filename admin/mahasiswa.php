@@ -1,17 +1,22 @@
 <?php
 session_start();
 
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+$baseProject = rtrim(str_replace('\\', '/', dirname($scriptDir)), '/');
+$baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
+$baseAdmin = $baseProject . 'admin/';
+
 if (!isset($_SESSION['login']) || $_SESSION['login'] !== true) {
-    header("Location: ../index.php");
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
 if (($_SESSION['role'] ?? '') !== 'admin') {
-    header("Location: ../index.php");
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
-require_once '../config/koneksi.php';
+require_once __DIR__ . '/../config/koneksi.php';
 
 $db = new Database();
 
@@ -63,7 +68,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
 
     <title>Data Mahasiswa | SMART KAS MAHASISWA</title>
 
-    <link rel="stylesheet" href="../assets/css/adminlte.css">
+    <link rel="stylesheet" href="<?= aman($baseProject) ?>assets/css/adminlte.css">
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
@@ -87,7 +92,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                 </li>
 
                 <li class="nav-item d-none d-md-block">
-                    <a href="dashboard.php" class="nav-link">
+                    <a href="<?= aman($baseAdmin) ?>dashboard.php" class="nav-link">
                         SMART KAS MAHASISWA
                     </a>
                 </li>
@@ -104,7 +109,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
 
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li>
-                            <a href="profil.php" class="dropdown-item">
+                            <a href="<?= aman($baseAdmin) ?>profil.php" class="dropdown-item">
                                 <i class="bi bi-person me-2"></i>
                                 Profil
                             </a>
@@ -113,7 +118,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                         <li><hr class="dropdown-divider"></li>
 
                         <li>
-                            <a href="../logout.php" class="dropdown-item">
+                            <a href="<?= aman($baseProject) ?>logout.php" class="dropdown-item">
                                 <i class="bi bi-box-arrow-right me-2"></i>
                                 Logout
                             </a>
@@ -132,7 +137,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
            data-bs-theme="dark">
 
         <div class="sidebar-brand">
-            <a href="dashboard.php" class="brand-link">
+            <a href="<?= aman($baseAdmin) ?>dashboard.php" class="brand-link">
                 <span class="brand-text fw-light">
                     <b>SMART KAS</b> MAHASISWA
                 </span>
@@ -160,49 +165,49 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                     <li class="nav-header">MENU ADMIN</li>
 
                     <li class="nav-item">
-                        <a href="dashboard.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>dashboard.php" class="nav-link">
                             <i class="nav-icon bi bi-speedometer2"></i>
                             <p>Dashboard</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="mahasiswa.php" class="nav-link active">
+                        <a href="<?= aman($baseAdmin) ?>mahasiswa.php" class="nav-link active">
                             <i class="nav-icon bi bi-people"></i>
                             <p>Data Mahasiswa</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="kas_mingguan.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>kas_mingguan.php" class="nav-link">
                             <i class="nav-icon bi bi-calendar-check"></i>
                             <p>Kas Mingguan</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="pembayaran.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>pembayaran.php" class="nav-link">
                             <i class="nav-icon bi bi-cash-stack"></i>
                             <p>Pembayaran</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="pengeluaran.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>pengeluaran.php" class="nav-link">
                             <i class="nav-icon bi bi-wallet2"></i>
                             <p>Pengeluaran Kas</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="laporan.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>laporan.php" class="nav-link">
                             <i class="nav-icon bi bi-file-earmark-bar-graph"></i>
                             <p>Laporan Kas</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="profil.php" class="nav-link">
+                        <a href="<?= aman($baseAdmin) ?>profil.php" class="nav-link">
                             <i class="nav-icon bi bi-person-circle"></i>
                             <p>Profil</p>
                         </a>
@@ -211,7 +216,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                     <li class="nav-header">AKUN</li>
 
                     <li class="nav-item">
-                        <a href="../logout.php" class="nav-link">
+                        <a href="<?= aman($baseProject) ?>logout.php" class="nav-link">
                             <i class="nav-icon bi bi-box-arrow-right"></i>
                             <p>Logout</p>
                         </a>
@@ -238,7 +243,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-end">
                             <li class="breadcrumb-item">
-                                <a href="dashboard.php">Home</a>
+                                <a href="<?= aman($baseAdmin) ?>dashboard.php">Home</a>
                             </li>
                             <li class="breadcrumb-item active">
                                 Data Mahasiswa
@@ -314,7 +319,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
                                 </h3>
 
                                 <div class="card-tools">
-                                    <a href="mahasiswa_tambah.php"
+                                    <a href="<?= aman($baseAdmin) ?>mahasiswa_tambah.php"
                                        class="btn btn-primary btn-sm">
                                         <i class="bi bi-plus-circle"></i>
                                         Tambah Mahasiswa
@@ -398,13 +403,13 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
 
                                                         <td>
 
-                                                            <a href="mahasiswa_edit.php?id=<?= (int)$mhs['id_user'] ?>"
+                                                            <a href="<?= aman($baseAdmin) ?>mahasiswa_edit.php?id=<?= (int)$mhs['id_user'] ?>"
                                                                class="btn btn-warning btn-sm"
                                                                title="Edit">
                                                                 <i class="bi bi-pencil-square"></i>
                                                             </a>
 
-                                                            <form action="mahasiswa_hapus.php"
+                                                            <form action="<?= aman($baseAdmin) ?>mahasiswa_hapus.php"
                                                                   method="POST"
                                                                   class="d-inline form-hapus-mahasiswa">
 
@@ -477,7 +482,7 @@ unset($_SESSION['pesan'], $_SESSION['jenis_pesan']);
 <!-- SweetAlert2 -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="../assets/js/adminlte.js"></script>
+<script src="<?= aman($baseProject) ?>assets/js/adminlte.js"></script>
 
 <script>
 // PENCARIAN MAHASISWA

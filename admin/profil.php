@@ -1,8 +1,10 @@
 <?php
 session_start();
 
-// BASE URL
-$baseProject = '/smart_kas_mahasiswa/';
+// BASE URL LOCAL DAN HOSTING
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+$baseProject = rtrim(str_replace('\\', '/', dirname($scriptDir)), '/');
+$baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
 $baseAdmin = $baseProject . 'admin/';
 
 // CEK LOGIN
@@ -204,105 +206,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </nav>
 
-   
-<!-- SIDEBAR -->
-<aside class="app-sidebar bg-body-secondary shadow"
-       data-bs-theme="dark">
+    <!-- SIDEBAR -->
+    <aside class="app-sidebar bg-body-secondary shadow"
+           data-bs-theme="dark">
 
-    <!-- NAMA APLIKASI -->
-    <div class="sidebar-brand">
-        <a href="<?= $baseAdmin ?>dashboard.php" class="brand-link">
-            <span class="brand-text fw-light">
-                <b>SMART KAS</b> MAHASISWA
+        <!-- NAMA APLIKASI -->
+        <div class="sidebar-brand">
+            <a href="<?= $baseAdmin ?>dashboard.php" class="brand-link">
+                <span class="brand-text fw-light">
+                    <b>SMART KAS</b> MAHASISWA
+                </span>
+            </a>
+        </div>
+
+        <!-- NAMA DAN ROLE PENGGUNA -->
+        <div class="px-3 py-2 text-white">
+            <span class="fw-semibold">
+                <?= aman($_SESSION['nama'] ?? 'Pengguna') ?>
             </span>
-        </a>
-    </div>
+            <small class="text-white-50">
+                / <?= ucfirst(aman($_SESSION['role'] ?? 'mahasiswa')) ?>
+            </small>
+        </div>
 
-    <!-- NAMA DAN ROLE PENGGUNA -->
-<div class="px-3 py-2 text-white">
-    <span class="fw-semibold">
-        <?= aman($_SESSION['nama'] ?? 'Pengguna') ?>
-    </span>
-    <small class="text-white-50">
-        / <?= ucfirst(aman($_SESSION['role'] ?? 'mahasiswa')) ?>
-    </small>
-</div>
-    <!-- MENU SIDEBAR -->
-    <div class="sidebar-wrapper">
-        <nav class="mt-2">
+        <!-- MENU SIDEBAR -->
+        <div class="sidebar-wrapper">
+            <nav class="mt-2">
 
-            <ul class="nav sidebar-menu flex-column"
-                data-lte-toggle="treeview"
-                role="menu"
-                data-accordion="false">
+                <ul class="nav sidebar-menu flex-column"
+                    data-lte-toggle="treeview"
+                    role="menu"
+                    data-accordion="false">
 
-                <li class="nav-header">MENU ADMIN</li>
+                    <li class="nav-header">MENU ADMIN</li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>dashboard.php" class="nav-link">
-                        <i class="nav-icon bi bi-speedometer2"></i>
-                        <p>Dashboard</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>dashboard.php" class="nav-link">
+                            <i class="nav-icon bi bi-speedometer2"></i>
+                            <p>Dashboard</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>mahasiswa.php" class="nav-link">
-                        <i class="nav-icon bi bi-people"></i>
-                        <p>Data Mahasiswa</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>mahasiswa.php" class="nav-link">
+                            <i class="nav-icon bi bi-people"></i>
+                            <p>Data Mahasiswa</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>kas_mingguan.php" class="nav-link">
-                        <i class="nav-icon bi bi-calendar-check"></i>
-                        <p>Kas Mingguan</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>kas_mingguan.php" class="nav-link">
+                            <i class="nav-icon bi bi-calendar-check"></i>
+                            <p>Kas Mingguan</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>pembayaran.php" class="nav-link">
-                        <i class="nav-icon bi bi-cash-stack"></i>
-                        <p>Pembayaran</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>pembayaran.php" class="nav-link">
+                            <i class="nav-icon bi bi-cash-stack"></i>
+                            <p>Pembayaran</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>pengeluaran.php" class="nav-link">
-                        <i class="nav-icon bi bi-wallet2"></i>
-                        <p>Pengeluaran Kas</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>pengeluaran.php" class="nav-link">
+                            <i class="nav-icon bi bi-wallet2"></i>
+                            <p>Pengeluaran Kas</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>laporan.php" class="nav-link">
-                        <i class="nav-icon bi bi-file-earmark-bar-graph"></i>
-                        <p>Laporan Kas</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>laporan.php" class="nav-link">
+                            <i class="nav-icon bi bi-file-earmark-bar-graph"></i>
+                            <p>Laporan Kas</p>
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseAdmin ?>profil.php" class="nav-link active">
-                        <i class="nav-icon bi bi-person-circle"></i>
-                        <p>Profil</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseAdmin ?>profil.php" class="nav-link active">
+                            <i class="nav-icon bi bi-person-circle"></i>
+                            <p>Profil</p>
+                        </a>
+                    </li>
 
-                <li class="nav-header">AKUN</li>
+                    <li class="nav-header">AKUN</li>
 
-                <li class="nav-item">
-                    <a href="<?= $baseProject ?>logout.php" class="nav-link">
-                        <i class="nav-icon bi bi-box-arrow-right"></i>
-                        <p>Logout</p>
-                    </a>
-                </li>
+                    <li class="nav-item">
+                        <a href="<?= $baseProject ?>logout.php" class="nav-link">
+                            <i class="nav-icon bi bi-box-arrow-right"></i>
+                            <p>Logout</p>
+                        </a>
+                    </li>
 
-            </ul>
-        </nav>
-    </div>
+                </ul>
+            </nav>
+        </div>
 
-</aside>
-<!-- END SIDEBAR -->
-
+    </aside>
+    <!-- END SIDEBAR -->
 
     <!-- MAIN CONTENT -->
     <main class="app-main">
