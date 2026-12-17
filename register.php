@@ -5,26 +5,18 @@ session_start();
 require_once __DIR__ . '/config/koneksi.php';
 
 $database = new Database();
+$pdo = $database->getConnection();
 
 $pesan = '';
 $registrasiBerhasil = false;
 
 // Path otomatis untuk localhost dan hosting
-$baseProject = rtrim(
-    str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])),
-    '/'
-);
-
-$baseProject = ($baseProject === '' || $baseProject === '/')
+$folder = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+$baseProject = ($folder === '/' || $folder === '.')
     ? '/'
-    : $baseProject . '/';
+    : rtrim($folder, '/') . '/';
 
-// Ambil koneksi PDO dari class Database
-$reflection = new ReflectionClass($database);
-$property = $reflection->getProperty('db');
-$property->setAccessible(true);
-$pdo = $property->getValue($database);
-
+// Proses registrasi
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $nim = trim($_POST['nim'] ?? '');
@@ -58,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
 
-            // Periksa apakah NIM sudah terdaftar
+            // Periksa NIM yang sudah terdaftar
             $cek = $pdo->prepare(
                 "SELECT id_user FROM users WHERE nim = :nim LIMIT 1"
             );
@@ -71,10 +63,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } else {
 
-                // Mulai transaksi database
+                // Mulai transaksi
                 $pdo->beginTransaction();
 
-                // Simpan data mahasiswa
+                // Simpan akun mahasiswa
                 $stmt = $pdo->prepare("
                     INSERT INTO users
                     (nim, nama_lengkap, password, role, no_hp)
@@ -90,10 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':no_hp' => $no_hp
                 ]);
 
-                // Ambil ID mahasiswa yang baru dibuat
+                // Ambil ID mahasiswa
                 $id_user = $pdo->lastInsertId();
 
-                // Berikan semua tagihan mingguan kepada mahasiswa baru
+                // Buat tagihan mingguan otomatis
                 $stmtTagihan = $pdo->prepare("
                     INSERT IGNORE INTO pembayaran_tagihan
                     (id_user, id_tagihan, status)
@@ -108,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':id_user' => $id_user
                 ]);
 
-                // Simpan seluruh perubahan
+                // Simpan perubahan
                 $pdo->commit();
 
                 $registrasiBerhasil = true;
@@ -120,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->rollBack();
             }
 
-            error_log($e->getMessage());
+            error_log('Registrasi gagal: ' . $e->getMessage());
 
             $pesan = 'Terjadi kesalahan saat registrasi. Silakan coba lagi.';
         }
