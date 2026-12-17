@@ -14,7 +14,6 @@ $pesan = "";
 $nama = $_SESSION['nama'] ?? '';
 $id_user = (int) $_SESSION['id_user'];
 
-// Fungsi format rupiah
 function rupiah($angka) {
     return 'Rp ' . number_format((float)$angka, 0, ',', '.');
 }
@@ -314,6 +313,10 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .qris-image {
             width: 300px;
             max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 15px auto;
+            border-radius: 8px;
         }
     </style>
 </head>
@@ -344,6 +347,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <?php endif; ?>
 
                     <div class="card card-primary card-outline">
+
                         <div class="card-header">
                             <h3 class="card-title">
                                 <i class="bi bi-credit-card me-2"></i>
@@ -351,9 +355,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </h3>
                         </div>
 
-                        <form method="POST"
-                              action=""
-                              enctype="multipart/form-data">
+                        <form method="POST" action="" enctype="multipart/form-data">
 
                             <div class="card-body">
 
@@ -437,15 +439,11 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                                                                 <?php if ($tagihan['status_tampilan'] === 'Lunas'): ?>
 
-                                                                    <span class="badge bg-success">
-                                                                        Lunas
-                                                                    </span>
+                                                                    <span class="badge bg-success">Lunas</span>
 
                                                                 <?php elseif ($tagihan['status_tampilan'] === 'Menunggu'): ?>
 
-                                                                    <span class="badge bg-warning text-dark">
-                                                                        Menunggu
-                                                                    </span>
+                                                                    <span class="badge bg-warning text-dark">Menunggu</span>
 
                                                                 <?php elseif ($tagihan['status_tampilan'] === 'Ditolak'): ?>
 
@@ -455,15 +453,11 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                                                                 <?php elseif ($tagihan['status_tampilan'] === 'Tunggakan'): ?>
 
-                                                                    <span class="badge bg-danger">
-                                                                        Tunggakan
-                                                                    </span>
+                                                                    <span class="badge bg-danger">Tunggakan</span>
 
                                                                 <?php else: ?>
 
-                                                                    <span class="badge bg-secondary">
-                                                                        Belum Bayar
-                                                                    </span>
+                                                                    <span class="badge bg-secondary">Belum Bayar</span>
 
                                                                 <?php endif; ?>
 
@@ -485,8 +479,6 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                                             </div>
                                         </div>
-
-                                        <!-- Total Kewajiban Belum Lunas sudah dihapus -->
 
                                         <div class="mb-3">
                                             <label class="form-label">
@@ -510,10 +502,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                                     class="form-select"
                                                     required>
 
-                                                <option value="">
-                                                    -- Pilih Metode --
-                                                </option>
-
+                                                <option value="">-- Pilih Metode --</option>
                                                 <option value="Cash">Cash</option>
                                                 <option value="QRIS">QRIS</option>
 
@@ -542,6 +531,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                                     </div>
 
+                                    <!-- GAMBAR QRIS -->
                                     <div class="col-md-6">
 
                                         <div id="tampilan_qris"
@@ -553,9 +543,9 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                             </h5>
 
                                             <img
-                                                src="../assets/Qris%20Kas.png"
-                                                alt="QRIS Kas"
-                                                class="img-fluid qris-image">
+                                                src="/smart_kas_mahasiswa/assets/Qris%20Kas.png"
+                                                alt="Qris Kas"
+                                                class="qris-image">
 
                                             <p class="text-muted mt-2">
                                                 Silakan scan QRIS di atas untuk melakukan pembayaran.
@@ -579,6 +569,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </div>
 
                         </form>
+
                     </div>
 
                 </div>
@@ -616,22 +607,25 @@ pilihanTagihan.forEach(function(item) {
     item.addEventListener('change', hitungTotal);
 });
 
-document.getElementById('metode_bayar').addEventListener('change', function () {
+// Tampilkan gambar QRIS ketika metode QRIS dipilih
+const metodeBayar = document.getElementById('metode_bayar');
+const tampilanQris = document.getElementById('tampilan_qris');
+const uploadBukti = document.getElementById('upload_bukti');
+const buktiTransfer = document.getElementById('bukti_transfer');
 
-    const qris = document.getElementById('tampilan_qris');
-    const upload = document.getElementById('upload_bukti');
-    const bukti = document.getElementById('bukti_transfer');
+metodeBayar.addEventListener('change', function() {
 
     if (this.value === 'QRIS') {
-        qris.style.display = 'block';
-        upload.style.display = 'block';
-        bukti.required = true;
+        tampilanQris.style.display = 'block';
+        uploadBukti.style.display = 'block';
+        buktiTransfer.required = true;
     } else {
-        qris.style.display = 'none';
-        upload.style.display = 'none';
-        bukti.required = false;
-        bukti.value = '';
+        tampilanQris.style.display = 'none';
+        uploadBukti.style.display = 'none';
+        buktiTransfer.required = false;
+        buktiTransfer.value = '';
     }
+
 });
 </script>
 

@@ -1,4 +1,3 @@
-
 <?php
 $baseAdmin = '/smart_kas_mahasiswa/admin/';
 $baseProject = '/smart_kas_mahasiswa/';
