@@ -1,10 +1,11 @@
-<?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
+<?php
+session_start();
+
+// Hapus semua data session
 $_SESSION = [];
 
+// Hapus cookie session
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
 
@@ -19,7 +20,9 @@ if (ini_get('session.use_cookies')) {
     );
 }
 
+// Hapus session
 session_destroy();
 
-header('Location: /smart_kas_mahasiswa/index.php');
+// Arahkan ke halaman login
+header("Location: /smart_kas_mahasiswa/index.php");
 exit;

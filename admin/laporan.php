@@ -72,7 +72,7 @@ function pdfGaris($x1, $y1, $x2, $y2)
     return "0 G 0.5 w $x1 $y1 m $x2 $y2 l S\n";
 }
 
-// Membuat kotak tabel dengan ALL BORDER
+// MEMBUAT KOTAK TABEL DENGAN ALL BORDER
 function pdfBorderTabel($kolom, $atas, $bawah)
 {
     $kanan = $kolom[count($kolom) - 1];
@@ -88,8 +88,15 @@ function pdfBorderTabel($kolom, $atas, $bawah)
 }
 
 // MEMBUAT PDF
-function pdfBuat($riwayat, $periode, $totalPemasukan, $totalPengeluaran, $saldo, $namaFile)
-{
+function pdfBuat(
+    $riwayat,
+    $periode,
+    $totalPemasukan,
+    $totalPengeluaran,
+    $saldo,
+    $namaFile,
+    $namaAdmin
+) {
     $halamanData = array_chunk($riwayat, 18);
 
     if (empty($halamanData)) {
@@ -99,8 +106,9 @@ function pdfBuat($riwayat, $periode, $totalPemasukan, $totalPengeluaran, $saldo,
     $jumlahHalaman = count($halamanData);
     $kontenHalaman = [];
 
-    // Batas kolom: No, Tanggal, Jenis, Keterangan, Metode, Nominal
-    $kolom = [40, 65, 120, 185, 355, 425, 555];
+    // BATAS KOLOM:
+    // No, Tanggal, Mahasiswa, Jenis, Keterangan, Metode, Nominal
+    $kolom = [40, 62, 115, 220, 280, 400, 455, 555];
 
     foreach ($halamanData as $index => $transaksi) {
         $nomorHalaman = $index + 1;
@@ -130,9 +138,15 @@ function pdfBuat($riwayat, $periode, $totalPemasukan, $totalPengeluaran, $saldo,
         $konten .= pdfBorderTabel($kolom, $atasTabel, $bawahHeader);
 
         $posisiHeader = $bawahHeader + 9;
+
         $judulKolom = [
-            [43, 'No'], [68, 'Tanggal'], [123, 'Jenis'],
-            [188, 'Keterangan'], [358, 'Metode'], [428, 'Nominal']
+            [43, 'No'],
+            [65, 'Tanggal'],
+            [118, 'Mahasiswa'],
+            [223, 'Jenis'],
+            [283, 'Keterangan'],
+            [403, 'Metode'],
+            [458, 'Nominal']
         ];
 
         foreach ($judulKolom as $judul) {
@@ -151,28 +165,33 @@ function pdfBuat($riwayat, $periode, $totalPemasukan, $totalPengeluaran, $saldo,
                 : '-';
 
             $jenis = $data['jenis'] ?? '-';
+            $namaMahasiswa = $data['nama_mahasiswa'] ?? '-';
             $keterangan = $data['keterangan'] ?? '-';
             $metode = $data['metode'] ?? '-';
             $nominal = rupiah($data['nominal'] ?? 0);
 
             if (function_exists('mb_strimwidth')) {
-                $keterangan = mb_strimwidth($keterangan, 0, 29, '...', 'UTF-8');
-                $metode = mb_strimwidth($metode, 0, 11, '...', 'UTF-8');
+                $namaMahasiswa = mb_strimwidth($namaMahasiswa, 0, 17, '...', 'UTF-8');
+                $keterangan = mb_strimwidth($keterangan, 0, 19, '...', 'UTF-8');
+                $metode = mb_strimwidth($metode, 0, 8, '...', 'UTF-8');
             } else {
-                $keterangan = substr($keterangan, 0, 29);
-                $metode = substr($metode, 0, 11);
+                $namaMahasiswa = substr($namaMahasiswa, 0, 17);
+                $keterangan = substr($keterangan, 0, 19);
+                $metode = substr($metode, 0, 8);
             }
 
             // GARIS ALL BORDER SETIAP BARIS
             $konten .= pdfBorderTabel($kolom, $yAtas, $yBawah);
 
             $yTeks = $yBawah + 7;
+
             $konten .= pdfTeks(43, $yTeks, $nomor, 8);
-            $konten .= pdfTeks(68, $yTeks, $tanggal, 8);
-            $konten .= pdfTeks(123, $yTeks, $jenis, 8);
-            $konten .= pdfTeks(188, $yTeks, $keterangan, 8);
-            $konten .= pdfTeks(358, $yTeks, $metode, 8);
-            $konten .= pdfTeks(428, $yTeks, $nominal, 8);
+            $konten .= pdfTeks(65, $yTeks, $tanggal, 8);
+            $konten .= pdfTeks(118, $yTeks, $namaMahasiswa, 8);
+            $konten .= pdfTeks(223, $yTeks, $jenis, 8);
+            $konten .= pdfTeks(283, $yTeks, $keterangan, 8);
+            $konten .= pdfTeks(403, $yTeks, $metode, 8);
+            $konten .= pdfTeks(458, $yTeks, $nominal, 8);
 
             $yAtas = $yBawah;
             $nomor++;
@@ -202,8 +221,10 @@ function pdfBuat($riwayat, $periode, $totalPemasukan, $totalPengeluaran, $saldo,
             $konten .= pdfTeks(330, $y - 5, 'Saldo Akhir:', 9, 'F2');
             $konten .= pdfTeks(445, $y - 5, rupiah($saldo), 9, 'F2');
 
+            // BAGIAN TANDA TANGAN ADMIN
             $konten .= pdfTeks(385, 130, 'Mengetahui,', 9);
             $konten .= pdfTeks(385, 113, 'Admin / Bendahara', 9);
+            $konten .= pdfTeks(385, 75, 'Nama: ' . $namaAdmin, 9, 'F2');
             $konten .= pdfTeks(385, 48, '(................................)', 9);
         }
 
@@ -342,18 +363,21 @@ try {
         ";
     }
 
-    // PEMASUKAN
+    // PEMASUKAN: AMBIL NAMA MAHASISWA DARI TABEL USERS
     $pemasukan = $db->sql("
         SELECT
-            tanggal_bayar AS tanggal,
-            total_nominal AS nominal,
+            pembayaran.tanggal_bayar AS tanggal,
+            pembayaran.total_nominal AS nominal,
             'Pemasukan' AS jenis,
             'Pembayaran Kas' AS keterangan,
-            metode_bayar AS metode
+            pembayaran.metode_bayar AS metode,
+            users.nama_lengkap AS nama_mahasiswa
         FROM pembayaran
-        WHERE status_konfirmasi = 'Lunas'
+        LEFT JOIN users
+            ON pembayaran.id_user = users.id_user
+        WHERE pembayaran.status_konfirmasi = 'Lunas'
         $filterPembayaran
-        ORDER BY tanggal_bayar DESC
+        ORDER BY pembayaran.tanggal_bayar DESC
     ");
 
     // PENGELUARAN
@@ -422,13 +446,17 @@ if (isset($_GET['unduh_pdf']) && $_GET['unduh_pdf'] === '1') {
         ? 'rekap-kas-' . $tahun . '-' . sprintf('%02d', $bulan) . '.pdf'
         : 'laporan-kas-' . date('Ymd') . '.pdf';
 
+    // AMBIL NAMA ADMIN DARI SESSION
+    $namaAdmin = $_SESSION['nama'] ?? 'Admin';
+
     pdfBuat(
         $riwayat,
         $periode,
         $total_pemasukan,
         $total_pengeluaran,
         $saldo,
-        $namaFile
+        $namaFile,
+        $namaAdmin
     );
 }
 
