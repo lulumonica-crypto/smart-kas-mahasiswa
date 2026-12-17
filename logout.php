@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -22,6 +23,13 @@ if (ini_get('session.use_cookies')) {
 // Hapus session
 session_destroy();
 
-// Arahkan ke halaman login
-header("Location: /smart_kas_mahasiswa/index.php");
+// Redirect otomatis ke halaman login
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])),
+    '/'
+);
+
+$baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
+
+header("Location: " . $baseProject . "index.php");
 exit;
