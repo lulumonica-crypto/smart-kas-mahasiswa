@@ -1,0 +1,346 @@
+
+<?php
+session_start();
+
+require_once __DIR__ . '/../config/koneksi.php';
+
+// Proteksi halaman mahasiswa
+if (
+    !isset($_SESSION['login']) ||
+    $_SESSION['role'] !== 'mahasiswa'
+) {
+    header("Location: ../index.php");
+    exit;
+}
+
+$database = new Database();
+
+// Data mahasiswa yang login
+$nim = $_SESSION['nim'] ?? '';
+
+$mahasiswa = $database->get("users", [
+    "nim" => $nim
+]);
+
+if (!$mahasiswa) {
+    session_destroy();
+    header("Location: ../index.php");
+    exit;
+}
+
+$nama = $mahasiswa['nama_lengkap'];
+$id_user = $mahasiswa['id_user'];
+
+// Ringkasan pembayaran mahasiswa
+$total_tagihan = 0;
+$total_dibayar = 0;
+$sisa_tagihan = 0;
+
+try {
+    // Koneksi database
+    $pdo = new PDO(
+        "mysql:host=localhost;dbname=db_kas_mahasiswa;port=3306;charset=utf8mb4",
+        "root",
+        "",
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+        ]
+    );
+
+    // Ambil total tagihan dan total pembayaran lunas
+    $query = "
+        SELECT
+            COALESCE(SUM(tm.nominal), 0) AS total_tagihan,
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN LOWER(TRIM(pt.status)) = 'lunas'
+                        THEN tm.nominal
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS total_dibayar
+        FROM pembayaran_tagihan pt
+        INNER JOIN tagihan_mingguan tm
+            ON pt.id_tagihan = tm.id_tagihan
+        WHERE pt.id_user = :id_user
+    ";
+
+    $stmt = $pdo->prepare($query);
+    $stmt->execute([
+        ':id_user' => $id_user
+    ]);
+
+    $ringkasan = $stmt->fetch();
+
+    $total_tagihan = (int) $ringkasan['total_tagihan'];
+    $total_dibayar = (int) $ringkasan['total_dibayar'];
+
+    $sisa_tagihan = max(0, $total_tagihan - $total_dibayar);
+
+} catch (PDOException $e) {
+    error_log("Gagal mengambil ringkasan kas: " . $e->getMessage());
+}
+
+$baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard Mahasiswa | SMART KAS</title>
+
+    <link rel="stylesheet"
+          href="../assets/css/adminlte.css">
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+
+<div class="app-wrapper">
+
+    <!-- Navbar -->
+    <nav class="app-header navbar navbar-expand bg-body">
+
+        <div class="container-fluid">
+
+            <ul class="navbar-nav">
+
+                <li class="nav-item">
+                    <a class="nav-link"
+                       data-lte-toggle="sidebar"
+                       href="#"
+                       role="button">
+                        <i class="bi bi-list"></i>
+                    </a>
+                </li>
+
+            </ul>
+
+            <ul class="navbar-nav ms-auto">
+
+                <li class="nav-item">
+                    <span class="nav-link">
+                        <i class="bi bi-person-circle"></i>
+                        <?= htmlspecialchars($nama) ?>
+                    </span>
+                </li>
+
+            </ul>
+
+        </div>
+
+    </nav>
+
+    <!-- Sidebar -->
+    <?php include __DIR__ . '/sidebar.php'; ?>
+
+    <!-- Content -->
+    <main class="app-main">
+
+        <!-- Content Header -->
+        <div class="app-content-header">
+
+            <div class="container-fluid">
+
+                <div class="row">
+
+                    <div class="col-sm-6">
+                        <h3 class="mb-0">Dashboard Mahasiswa</h3>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <ol class="breadcrumb float-sm-end">
+                            <li class="breadcrumb-item">
+                                <a href="dashboard.php">Home</a>
+                            </li>
+                            <li class="breadcrumb-item active">
+                                Dashboard
+                            </li>
+                        </ol>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Content Body -->
+        <div class="app-content">
+
+            <div class="container-fluid">
+
+                <!-- Selamat Datang -->
+                <div class="card mb-4">
+
+                    <div class="card-body">
+
+                        <h4>
+                            Selamat Datang,
+                            <?= htmlspecialchars($nama) ?>!
+                        </h4>
+
+                    </div>
+
+                </div>
+
+                <!-- Ringkasan -->
+                <div class="row">
+
+                    <!-- Total Tagihan -->
+                    <div class="col-lg-4 col-12">
+
+                        <div class="small-box text-bg-primary">
+
+                            <div class="inner">
+
+                                <h3>
+                                    Rp <?= number_format(
+                                        $total_tagihan,
+                                        0,
+                                        ',',
+                                        '.'
+                                    ) ?>
+                                </h3>
+
+                                <p>Total Tagihan Kas</p>
+
+                            </div>
+
+                            <div class="small-box-icon">
+                                <i class="bi bi-wallet2"></i>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Sudah Dibayar -->
+                    <div class="col-lg-4 col-12">
+
+                        <div class="small-box text-bg-success">
+
+                            <div class="inner">
+
+                                <h3>
+                                    Rp <?= number_format(
+                                        $total_dibayar,
+                                        0,
+                                        ',',
+                                        '.'
+                                    ) ?>
+                                </h3>
+
+                                <p>Total Sudah Dibayar</p>
+
+                            </div>
+
+                            <div class="small-box-icon">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- Tunggakan -->
+                    <div class="col-lg-4 col-12">
+
+                        <div class="small-box text-bg-danger">
+
+                            <div class="inner">
+
+                                <h3>
+                                    Rp <?= number_format(
+                                        $sisa_tagihan,
+                                        0,
+                                        ',',
+                                        '.'
+                                    ) ?>
+                                </h3>
+
+                                <p>Sisa Tunggakan</p>
+
+                            </div>
+
+                            <div class="small-box-icon">
+                                <i class="bi bi-exclamation-circle"></i>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Informasi Pembayaran -->
+                <div class="card">
+
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Informasi Pembayaran Kas
+                        </h3>
+                    </div>
+
+                    <div class="card-body">
+
+                        <p>
+                            Silakan lakukan pembayaran kas sesuai
+                            ketentuan kelas dan periksa status
+                            pembayaran secara berkala.
+                        </p>
+
+                        <a href="pembayaran_kas.php"
+                           class="btn btn-primary">
+
+                            <i class="bi bi-credit-card me-1"></i>
+                            Bayar Kas Sekarang
+
+                        </a>
+
+                        <a href="riwayat_pembayaran.php"
+                           class="btn btn-secondary">
+
+                            <i class="bi bi-clock-history me-1"></i>
+                            Lihat Riwayat
+
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+
+        <strong>
+            Copyright &copy; <?= date('Y') ?>
+            SMART KAS MAHASISWA.
+        </strong>
+
+        All rights reserved.
+
+    </footer>
+
+</div>
+
+<script src="../assets/js/adminlte.js"></script>
+
+</body>
+</html>
