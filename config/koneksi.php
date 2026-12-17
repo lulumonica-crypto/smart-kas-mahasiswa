@@ -1,233 +1,122 @@
+
 <?php
+
 class Database
 {
-    private $db = "";
-    private $servername;
-    private $username;
-    private $password;
-    private $dbname;
-    private $port = "3306";
+    private $db;
 
     public function __construct()
     {
-        // DETEKSI LOKALHOST ATAU HOSTING
         $host = strtolower($_SERVER['HTTP_HOST'] ?? 'localhost');
         $host = explode(':', $host)[0];
 
-        if (
-            $host === 'localhost' ||
-            $host === '127.0.0.1'
-        ) {
-            // =================================
-            // DATABASE XAMPP
-            // =================================
-            $this->servername = "localhost";
-            $this->username = "root";
-            $this->password = "";
-            $this->dbname = "db_kas_mahasiswa";
-
+        if ($host === 'localhost' || $host === '127.0.0.1') {
+            $server = 'localhost';
+            $username = 'root';
+            $password = '';
+            $database = 'db_kas_mahasiswa';
         } else {
-            // =================================
-            // DATABASE INFINITYFREE
-            // =================================
-            $this->servername = "sql212.infinityfree.com";
-            $this->username = "if0_43721320";
-
-            // GANTI DENGAN PASSWORD DATABASE INFINITYFREE TERBARU
-            $this->password = "fPQO6B5vyK";
-
-            $this->dbname = "if0_43721320_db_kas_mahasiswa";
+            $server = 'sql212.infinityfree.com';
+            $username = 'if0_43721320';
+            $password = 'fPQO6B5vyK';
+            $database = 'if0_43721320_db_kas_mahasiswa';
         }
 
-        // KONEKSI DATABASE
         try {
             $this->db = new PDO(
-                "mysql:host={$this->servername};port={$this->port};dbname={$this->dbname};charset=utf8mb4",
-                $this->username,
-                $this->password
+                "mysql:host=$server;port=3306;dbname=$database;charset=utf8mb4",
+                $username,
+                $password,
+                [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false
+                ]
             );
-
-            $this->db->setAttribute(
-                PDO::ATTR_ERRMODE,
-                PDO::ERRMODE_EXCEPTION
-            );
-
-            $this->db->setAttribute(
-                PDO::ATTR_DEFAULT_FETCH_MODE,
-                PDO::FETCH_ASSOC
-            );
-
         } catch (PDOException $e) {
-            error_log("Koneksi database gagal: " . $e->getMessage());
-
-            die("Koneksi database gagal. Periksa konfigurasi database.");
+            error_log($e->getMessage());
+            die("Koneksi database gagal. Periksa konfigurasi database InfinityFree.");
         }
     }
 
-    // MENAMPILKAN SEMUA DATA
-    public function show($tabel)
+    public function getConnection()
     {
-        $query = $this->db->prepare("SELECT * FROM $tabel");
-        $query->execute();
-
-        return $query->fetchAll();
+        return $this->db;
     }
 
-    // MENAMPILKAN DATA BERDASARKAN KONDISI
-    public function getWhere($tabel, $where)
+    public function show($table)
     {
-        $a = 0;
-
-        foreach ($where as $key => $value) {
-            $setCondition[$a] = $key . "='" . $value . "'";
-            $a++;
-        }
-
-        $setCondition = implode(" AND ", $setCondition);
-        $s = "SELECT * FROM $tabel WHERE $setCondition";
-
-        $query = $this->db->prepare($s);
-        $query->execute();
-
-        return $query->fetchAll();
+        return $this->db->query("SELECT * FROM `$table`")->fetchAll();
     }
 
-    // MENGAMBIL SATU DATA
-    public function get($tabel, $where)
+    public function getWhere($table, $where)
     {
-        $a = 0;
-
-        foreach ($where as $key => $value) {
-            $setCondition[$a] = $key . "='" . $value . "'";
-            $a++;
-        }
-
-        $setCondition = implode(" AND ", $setCondition);
-        $s = "SELECT * FROM $tabel WHERE $setCondition LIMIT 1";
-
-        $query = $this->db->prepare($s);
-        $query->execute();
-
-        return $query->fetch();
-    }
-
-    // MENGHITUNG DATA
-    public function countWhere($tabel, $where)
-    {
-        $a = 0;
-
-        foreach ($where as $key => $value) {
-            $setCondition[$a] = $key . "='" . $value . "'";
-            $a++;
-        }
-
-        $setCondition = implode(" AND ", $setCondition);
-
-        $query = $this->db->prepare(
-            "SELECT * FROM $tabel WHERE $setCondition"
+        $column = array_key_first($where);
+        $stmt = $this->db->prepare(
+            "SELECT * FROM `$table` WHERE `$column` = :value LIMIT 1"
         );
-
-        $query->execute();
-
-        return $query->rowCount();
+        $stmt->execute(['value' => $where[$column]]);
+        return $stmt->fetch();
     }
 
-    // MENGHAPUS DATA
-    public function del($tabel, $where)
+    public function get($table, $where)
     {
-        $a = 0;
+        return $this->getWhere($table, $where);
+    }
 
-        foreach ($where as $key => $value) {
-            $setCondition[$a] = $key . "='" . $value . "'";
-            $a++;
-        }
-
-        $setCondition = implode(" AND ", $setCondition);
-
-        $query = $this->db->prepare(
-            "DELETE FROM $tabel WHERE $setCondition"
+    public function countWhere($table, $where)
+    {
+        $column = array_key_first($where);
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM `$table` WHERE `$column` = :value"
         );
-
-        $query->execute();
-
-        return $query->rowCount();
+        $stmt->execute(['value' => $where[$column]]);
+        return $stmt->fetchColumn();
     }
 
-    // MENAMBAHKAN DATA
-    public function insert($table, $data = [])
+    public function del($table, $where)
     {
-        try {
-            $columnsArray = array_keys($data);
-            $columnsString = implode(',', $columnsArray);
+        $column = array_key_first($where);
+        $stmt = $this->db->prepare(
+            "DELETE FROM `$table` WHERE `$column` = :value"
+        );
+        return $stmt->execute(['value' => $where[$column]]);
+    }
 
-            $valuesArray = array_values($data);
-            $valuesCount = count($valuesArray);
+    public function insert($table, $data)
+    {
+        $columns = array_keys($data);
+        $fields = implode(',', array_map(fn($v) => "`$v`", $columns));
+        $params = ':' . implode(',:', $columns);
 
-            $valuesPlaceholder = '';
+        $stmt = $this->db->prepare(
+            "INSERT INTO `$table` ($fields) VALUES ($params)"
+        );
+        return $stmt->execute($data);
+    }
 
-            for ($i = 0; $i < $valuesCount; $i++) {
-                $valuesPlaceholder .= '?,';
-            }
+    public function save($table, $data, $where)
+    {
+        $column = array_key_first($where);
+        $sets = [];
 
-            $valuesPlaceholder = rtrim($valuesPlaceholder, ',');
-
-            $query = "INSERT INTO $table ($columnsString)
-                      VALUES ($valuesPlaceholder)";
-
-            $statement = $this->db->prepare($query);
-            $statement->execute($valuesArray);
-
-            return 1;
-
-        } catch (PDOException $e) {
-            error_log("Insert gagal: " . $e->getMessage());
-            return 0;
+        foreach ($data as $key => $value) {
+            $sets[] = "`$key` = :$key";
         }
+
+        $sql = "UPDATE `$table` SET " . implode(',', $sets)
+             . " WHERE `$column` = :where_value";
+
+        $data['where_value'] = $where[$column];
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute($data);
     }
 
-    // MEMPERBARUI DATA
-    public function save($tabel, $setvals = [], $condition = [])
+    public function sql($query, $params = [])
     {
-        try {
-            $i = 0;
-
-            foreach ($setvals as $key => $value) {
-                $setExp[$i] = $key . "='" . $value . "'";
-                $i++;
-            }
-
-            $setExp = implode(", ", $setExp);
-
-            $a = 0;
-
-            foreach ($condition as $key => $value) {
-                $setCondition[$a] = $key . "='" . $value . "'";
-                $a++;
-            }
-
-            $setCondition = implode(" AND ", $setCondition);
-
-            $stmt = $this->db->prepare(
-                "UPDATE $tabel SET $setExp WHERE $setCondition"
-            );
-
-            $stmt->execute();
-
-            return 1;
-
-        } catch (Exception $e) {
-            error_log("Update gagal: " . $e->getMessage());
-            return 0;
-        }
-    }
-
-    // MENJALANKAN QUERY SQL
-    public function sql($sql)
-    {
-        $query = $this->db->prepare($sql);
-        $query->execute();
-
-        return $query->fetchAll();
+        $stmt = $this->db->prepare($query);
+        $stmt->execute($params);
+        return $stmt;
     }
 }
-?>
