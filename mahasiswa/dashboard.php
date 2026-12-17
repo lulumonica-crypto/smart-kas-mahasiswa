@@ -31,13 +31,12 @@ if (!$mahasiswa) {
 $nama = $mahasiswa['nama_lengkap'];
 $id_user = $mahasiswa['id_user'];
 
-// Ringkasan pembayaran mahasiswa
+// Data ringkasan pembayaran
 $total_tagihan = 0;
 $total_dibayar = 0;
 $sisa_tagihan = 0;
 
 try {
-    // Koneksi database
     $pdo = new PDO(
         "mysql:host=localhost;dbname=db_kas_mahasiswa;port=3306;charset=utf8mb4",
         "root",
@@ -48,10 +47,11 @@ try {
         ]
     );
 
-    // Ambil total tagihan dan total pembayaran lunas
+    // Menghitung ringkasan tagihan mahasiswa
     $query = "
         SELECT
             COALESCE(SUM(tm.nominal), 0) AS total_tagihan,
+
             COALESCE(
                 SUM(
                     CASE
@@ -61,10 +61,28 @@ try {
                     END
                 ),
                 0
-            ) AS total_dibayar
+            ) AS total_dibayar,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN (
+                            pt.status IS NULL
+                            OR LOWER(TRIM(pt.status)) <> 'lunas'
+                        )
+                        AND tm.batas_tanggal < CURDATE()
+                        THEN tm.nominal
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS sisa_tunggakan
+
         FROM pembayaran_tagihan pt
+
         INNER JOIN tagihan_mingguan tm
             ON pt.id_tagihan = tm.id_tagihan
+
         WHERE pt.id_user = :id_user
     ";
 
@@ -77,8 +95,7 @@ try {
 
     $total_tagihan = (int) $ringkasan['total_tagihan'];
     $total_dibayar = (int) $ringkasan['total_dibayar'];
-
-    $sisa_tagihan = max(0, $total_tagihan - $total_dibayar);
+    $sisa_tagihan = (int) $ringkasan['sisa_tunggakan'];
 
 } catch (PDOException $e) {
     error_log("Gagal mengambil ringkasan kas: " . $e->getMessage());
