@@ -3,12 +3,31 @@ session_start();
 
 require_once __DIR__ . '/../config/koneksi.php';
 
+// Deteksi otomatis alamat dasar proyek
+$scriptDir = str_replace(
+    '\\',
+    '/',
+    dirname($_SERVER['SCRIPT_NAME'])
+);
+
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($scriptDir)),
+    '/'
+);
+
+$baseProject = ($baseProject === '')
+    ? '/'
+    : $baseProject . '/';
+
+$baseMahasiswa = $baseProject . 'mahasiswa/';
+
 // Proteksi halaman mahasiswa
 if (
     !isset($_SESSION['login']) ||
-    $_SESSION['role'] !== 'mahasiswa'
+    $_SESSION['login'] !== true ||
+    ($_SESSION['role'] ?? '') !== 'mahasiswa'
 ) {
-    header("Location: ../index.php");
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
@@ -23,7 +42,7 @@ $mahasiswa = $database->get("users", [
 
 if (!$mahasiswa) {
     session_destroy();
-    header("Location: ../index.php");
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
@@ -99,8 +118,6 @@ try {
 } catch (PDOException $e) {
     error_log("Gagal mengambil ringkasan kas: " . $e->getMessage());
 }
-
-$baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
 ?>
 
 <!DOCTYPE html>
@@ -113,7 +130,7 @@ $baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
     <title>Dashboard Mahasiswa | SMART KAS</title>
 
     <link rel="stylesheet"
-          href="../assets/css/adminlte.css">
+          href="<?= $baseProject ?>assets/css/adminlte.css">
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -176,7 +193,7 @@ $baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-end">
                             <li class="breadcrumb-item">
-                                <a href="dashboard.php">Home</a>
+                                <a href="<?= $baseMahasiswa ?>dashboard.php">Home</a>
                             </li>
                             <li class="breadcrumb-item active">
                                 Dashboard
@@ -316,7 +333,7 @@ $baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
                             pembayaran secara berkala.
                         </p>
 
-                        <a href="pembayaran_kas.php"
+                        <a href="<?= $baseMahasiswa ?>pembayaran_kas.php"
                            class="btn btn-primary">
 
                             <i class="bi bi-credit-card me-1"></i>
@@ -324,7 +341,7 @@ $baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
 
                         </a>
 
-                        <a href="riwayat_pembayaran.php"
+                        <a href="<?= $baseMahasiswa ?>riwayat_pembayaran.php"
                            class="btn btn-secondary">
 
                             <i class="bi bi-clock-history me-1"></i>
@@ -356,7 +373,7 @@ $baseMahasiswa = '/smart_kas_mahasiswa/mahasiswa/';
 
 </div>
 
-<script src="../assets/js/adminlte.js"></script>
+<script src="<?= $baseProject ?>assets/js/adminlte.js"></script>
 
 </body>
 </html>

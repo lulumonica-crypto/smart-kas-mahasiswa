@@ -2,17 +2,39 @@
 class Database
 {
     private $db = "";
-    private $servername = "localhost";
-    private $username = "root";
-    private $password = "";
-    private $dbname = "db_kas_mahasiswa";
+    private $servername;
+    private $username;
+    private $password;
+    private $dbname;
     private $port = "3306";
 
     public function __construct()
     {
+        // DETEKSI OTOMATIS LOKALHOST DAN HOSTING
+        $host = strtolower($_SERVER['HTTP_HOST'] ?? 'localhost');
+        $host = explode(':', $host)[0];
+
+        if (
+            $host === 'localhost' ||
+            $host === '127.0.0.1'
+        ) {
+            // DATABASE XAMPP
+            $this->servername = "localhost";
+            $this->username = "root";
+            $this->password = "";
+            $this->dbname = "db_kas_mahasiswa";
+
+        } else {
+            // DATABASE INFINITYFREE
+            $this->servername = "sql212.infinityfree.com";
+            $this->username = "if0_43721320";
+            $this->password = "ISI_PASSWORD_BARU_KAMU";
+            $this->dbname = "if0_43721320_db_kas_mahasiswa";
+        }
+
         try {
             $this->db = new PDO(
-                "mysql:host=$this->servername;port=$this->port;dbname=$this->dbname;charset=utf8mb4",
+                "mysql:host={$this->servername};port={$this->port};dbname={$this->dbname};charset=utf8mb4",
                 $this->username,
                 $this->password
             );
@@ -28,7 +50,8 @@ class Database
             );
 
         } catch (PDOException $e) {
-            die("Koneksi database gagal: " . $e->getMessage());
+            error_log("Koneksi database gagal: " . $e->getMessage());
+            die("Koneksi database gagal. Periksa konfigurasi database.");
         }
     }
 

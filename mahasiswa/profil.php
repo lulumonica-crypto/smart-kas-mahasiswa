@@ -1,12 +1,29 @@
 <?php
 session_start();
 
-// BASE URL
-$baseProject = '/smart_kas_mahasiswa/';
+// DETEKSI OTOMATIS ALAMAT PROYEK
+$scriptDir = str_replace(
+    '\\',
+    '/',
+    dirname($_SERVER['SCRIPT_NAME'])
+);
+
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($scriptDir)),
+    '/'
+);
+
+$baseProject = ($baseProject === '')
+    ? '/'
+    : $baseProject . '/';
+
 $baseMahasiswa = $baseProject . 'mahasiswa/';
 
 // CEK LOGIN
-if (!isset($_SESSION['login']) || $_SESSION['login'] !== true) {
+if (
+    !isset($_SESSION['login']) ||
+    $_SESSION['login'] !== true
+) {
     header("Location: " . $baseProject . "index.php");
     exit;
 }
@@ -24,7 +41,11 @@ $db = new Database();
 // FUNGSI
 function aman($data)
 {
-    return htmlspecialchars((string)($data ?? ''), ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars(
+        (string)($data ?? ''),
+        ENT_QUOTES,
+        'UTF-8'
+    );
 }
 
 $pesan = '';
@@ -48,7 +69,8 @@ try {
     }
 
 } catch (Throwable $e) {
-    die("Gagal mengambil data profil: " . aman($e->getMessage()));
+    error_log("Gagal mengambil data profil: " . $e->getMessage());
+    die("Gagal mengambil data profil.");
 }
 
 // PROSES UPDATE PROFIL
@@ -60,16 +82,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password_baru = $_POST['password_baru'] ?? '';
 
     if ($nama === '' || $nim === '') {
+
         $pesan = 'Nama lengkap dan NIM wajib diisi.';
         $jenis_pesan = 'danger';
 
     } elseif ($password_baru !== '' && strlen($password_baru) < 6) {
+
         $pesan = 'Password minimal 6 karakter.';
         $jenis_pesan = 'danger';
 
     } else {
 
         try {
+
             // CEK NIM SUDAH DIGUNAKAN
             $nim_sql = addslashes($nim);
 
@@ -82,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ");
 
             if (!empty($cek_nim)) {
+
                 $pesan = 'NIM sudah digunakan akun lain.';
                 $jenis_pesan = 'danger';
 
@@ -133,7 +159,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
         } catch (Throwable $e) {
-            $pesan = 'Gagal memperbarui profil: ' . $e->getMessage();
+
+            error_log("Gagal memperbarui profil: " . $e->getMessage());
+
+            $pesan = 'Gagal memperbarui profil. Silakan coba kembali.';
             $jenis_pesan = 'danger';
         }
     }
@@ -149,7 +178,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <title>Profil Mahasiswa | SMART KAS MAHASISWA</title>
 
-    <link rel="stylesheet" href="<?= $baseProject ?>assets/css/adminlte.css">
+    <link rel="stylesheet"
+          href="<?= $baseProject ?>assets/css/adminlte.css">
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
@@ -165,13 +195,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <ul class="navbar-nav">
                 <li class="nav-item">
-                    <a class="nav-link" data-lte-toggle="sidebar" href="#">
+                    <a class="nav-link"
+                       data-lte-toggle="sidebar"
+                       href="#">
                         <i class="bi bi-list"></i>
                     </a>
                 </li>
 
                 <li class="nav-item d-none d-md-block">
-                    <a href="<?= $baseMahasiswa ?>dashboard.php" class="nav-link">
+                    <a href="<?= $baseMahasiswa ?>dashboard.php"
+                       class="nav-link">
                         SMART KAS MAHASISWA
                     </a>
                 </li>
@@ -182,22 +215,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <a class="nav-link dropdown-toggle"
                        href="#"
                        data-bs-toggle="dropdown">
+
                         <i class="bi bi-person-circle"></i>
                         <?= aman($_SESSION['nama'] ?? 'Mahasiswa') ?>
+
                     </a>
 
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li>
-                            <a href="<?= $baseMahasiswa ?>profil.php" class="dropdown-item">
-                                <i class="bi bi-person me-2"></i> Profil Saya
+                            <a href="<?= $baseMahasiswa ?>profil.php"
+                               class="dropdown-item">
+                                <i class="bi bi-person me-2"></i>
+                                Profil Saya
                             </a>
                         </li>
 
                         <li><hr class="dropdown-divider"></li>
 
                         <li>
-                            <a href="<?= $baseProject ?>logout.php" class="dropdown-item">
-                                <i class="bi bi-box-arrow-right me-2"></i> Logout
+                            <a href="<?= $baseProject ?>logout.php"
+                               class="dropdown-item">
+                                <i class="bi bi-box-arrow-right me-2"></i>
+                                Logout
                             </a>
                         </li>
                     </ul>
@@ -208,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </nav>
 
     <!-- SIDEBAR -->
-    <?php include "sidebar.php"; ?>
+    <?php include __DIR__ . '/sidebar.php'; ?>
 
     <!-- MAIN CONTENT -->
     <main class="app-main">
@@ -224,9 +263,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-end">
                             <li class="breadcrumb-item">
-                                <a href="<?= $baseMahasiswa ?>dashboard.php">Home</a>
+                                <a href="<?= $baseMahasiswa ?>dashboard.php">
+                                    Home
+                                </a>
                             </li>
-                            <li class="breadcrumb-item active">Profil Saya</li>
+
+                            <li class="breadcrumb-item active">
+                                Profil Saya
+                            </li>
                         </ol>
                     </div>
                 </div>
@@ -240,8 +284,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php if ($pesan !== ''): ?>
                     <div class="alert alert-<?= aman($jenis_pesan) ?> alert-dismissible fade show">
                         <?= aman($pesan) ?>
-                        <button type="button" class="btn-close"
-                                data-bs-dismiss="alert"></button>
+
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="alert">
+                        </button>
                     </div>
                 <?php endif; ?>
 
@@ -306,7 +353,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </h3>
                             </div>
 
-                            <form method="POST">
+                            <form method="POST"
+                                  action="<?= $baseMahasiswa ?>profil.php">
 
                                 <div class="card-body">
 
@@ -370,7 +418,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </div>
 
                                 <div class="card-footer">
-                                    <button type="submit" class="btn btn-primary">
+                                    <button type="submit"
+                                            class="btn btn-primary">
                                         <i class="bi bi-save me-1"></i>
                                         Simpan Perubahan
                                     </button>

@@ -1,31 +1,57 @@
-
 <?php
 session_start();
 
-require_once "../config/koneksi.php";
-$database = new Database();
+require_once __DIR__ . '/../config/koneksi.php';
 
-if (!isset($_SESSION['login']) || $_SESSION['role'] !== 'mahasiswa') {
-    header("Location: ../index.php");
+// Deteksi otomatis alamat proyek
+$scriptDir = str_replace(
+    '\\',
+    '/',
+    dirname($_SERVER['SCRIPT_NAME'])
+);
+
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($scriptDir)),
+    '/'
+);
+
+$baseProject = ($baseProject === '')
+    ? '/'
+    : $baseProject . '/';
+
+$baseMahasiswa = $baseProject . 'mahasiswa/';
+
+// Proteksi halaman mahasiswa
+if (
+    !isset($_SESSION['login']) ||
+    $_SESSION['login'] !== true ||
+    ($_SESSION['role'] ?? '') !== 'mahasiswa'
+) {
+    header("Location: " . $baseProject . "index.php");
     exit;
 }
 
 $pesan = "";
 $nama = $_SESSION['nama'] ?? '';
-$id_user = (int) $_SESSION['id_user'];
+$id_user = (int) ($_SESSION['id_user'] ?? 0);
 
 function rupiah($angka) {
     return 'Rp ' . number_format((float)$angka, 0, ',', '.');
 }
 
-// Koneksi database
-$pdo = new PDO(
-    "mysql:host=localhost;port=3306;dbname=db_kas_mahasiswa;charset=utf8mb4",
-    "root",
-    ""
-);
+// Gunakan koneksi database dari config/koneksi.php
+$database = new Database();
+
+$reflection = new ReflectionClass($database);
+$property = $reflection->getProperty('db');
+$property->setAccessible(true);
+$pdo = $property->getValue($database);
 
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+// Lokasi folder upload
+$folder = __DIR__ . '/../uploads/pembayaran/';
 
 // =====================================
 // PROSES PEMBAYARAN
@@ -45,7 +71,6 @@ if (isset($_POST['bayar'])) {
     } else {
 
         $bukti = null;
-        $folder = "../uploads/pembayaran/";
         $namaFile = null;
 
         try {
@@ -77,7 +102,7 @@ if (isset($_POST['bayar'])) {
             ");
 
             $stmt->execute(array_merge([$id_user], $pilihan));
-            $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $data_tagihan = $stmt->fetchAll();
 
             if (count($data_tagihan) !== count($pilihan)) {
                 throw new Exception("Tagihan tidak ditemukan.");
@@ -143,7 +168,11 @@ if (isset($_POST['bayar'])) {
                 }
 
                 if (!is_dir($folder)) {
-                    mkdir($folder, 0755, true);
+                    if (!mkdir($folder, 0755, true) && !is_dir($folder)) {
+                        throw new Exception(
+                            "Folder upload tidak dapat dibuat."
+                        );
+                    }
                 }
 
                 $namaFile = uniqid('bukti_') . '.' . $ekstensi;
@@ -215,7 +244,10 @@ if (isset($_POST['bayar'])) {
 
             $pdo->commit();
 
-            header("Location: pembayaran_kas.php?status=berhasil");
+            header(
+                "Location: " . $baseMahasiswa .
+                "pembayaran_kas.php?status=berhasil"
+            );
             exit;
 
         } catch (Throwable $e) {
@@ -230,6 +262,8 @@ if (isset($_POST['bayar'])) {
             ) {
                 unlink($folder . $namaFile);
             }
+
+            error_log("Pembayaran gagal: " . $e->getMessage());
 
             $pesan = "Pembayaran gagal: " . $e->getMessage();
         }
@@ -275,18 +309,22 @@ $stmt = $pdo->prepare("
 ");
 
 $stmt->execute([$id_user]);
-$data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$data_tagihan = $stmt->fetchAll();
 
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <title>Pembayaran Kas - SMART KAS MAHASISWA</title>
 
-    <link rel="stylesheet" href="../assets/css/adminlte.css">
+    <link rel="stylesheet"
+          href="<?= $baseProject ?>assets/css/adminlte.css">
+
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
@@ -312,7 +350,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 <div class="app-wrapper">
 
-    <?php include "sidebar.php"; ?>
+    <?php include __DIR__ . '/sidebar.php'; ?>
 
     <main class="app-main">
 
@@ -530,7 +568,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                             </h5>
 
                                             <img
-                                                src="/smart_kas_mahasiswa/assets/Qris%20Kas.png"
+                                                src="<?= $baseProject ?>assets/Qris%20Kas.png"
                                                 alt="Qris Kas"
                                                 class="qris-image">
 
@@ -572,7 +610,7 @@ $data_tagihan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 </div>
 
-<script src="../assets/js/adminlte.js"></script>
+<script src="<?= $baseProject ?>assets/js/adminlte.js"></script>
 
 <script>
 const pilihanTagihan = document.querySelectorAll('.pilih-tagihan');

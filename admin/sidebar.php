@@ -1,6 +1,22 @@
 <?php
-$baseAdmin = '/smart_kas_mahasiswa/admin/';
-$baseProject = '/smart_kas_mahasiswa/';
+// Deteksi otomatis alamat dasar proyek
+$scriptDir = str_replace(
+    '\\',
+    '/',
+    dirname($_SERVER['SCRIPT_NAME'])
+);
+
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($scriptDir)),
+    '/'
+);
+
+$baseProject = ($baseProject === '')
+    ? '/'
+    : $baseProject . '/';
+
+$baseAdmin = $baseProject . 'admin/';
+
 $halaman = basename($_SERVER['PHP_SELF']);
 ?>
 
