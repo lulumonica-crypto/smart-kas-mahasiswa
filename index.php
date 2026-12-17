@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -6,11 +7,23 @@ require_once __DIR__ . '/config/koneksi.php';
 $database = new Database();
 $error = '';
 
-/* =====================================a
-   ALAMAT DASAR PROYEK
+/* =====================================
+   ALAMAT DASAR PROYEK OTOMATIS
+   LOCALHOST:
+   /smart_kas_mahasiswa/
+
+   HOSTING INFINITYFREE:
+   /
 ===================================== */
 
-$baseProject = '/smart_kas_mahasiswa/';
+$baseProject = rtrim(
+    str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])),
+    '/'
+);
+
+$baseProject = ($baseProject === '')
+    ? '/'
+    : $baseProject . '/';
 
 /* =====================================
    CEK SESSION LOGIN
@@ -52,7 +65,7 @@ if (isset($_POST['login'])) {
             $property->setAccessible(true);
             $pdo = $property->getValue($database);
 
-            // Mencari akun berdasarkan NIM saja
+            // Mencari akun berdasarkan NIM
             $stmt = $pdo->prepare(
                 "SELECT * FROM users WHERE nim = :nim LIMIT 1"
             );
@@ -87,12 +100,16 @@ if (isset($_POST['login'])) {
                     // Redirect sesuai role
                     if ($role === 'admin') {
 
-                        header('Location: ' . $baseProject . 'admin/dashboard.php');
+                        header(
+                            'Location: ' . $baseProject . 'admin/dashboard.php'
+                        );
                         exit;
 
                     } else {
 
-                        header('Location: ' . $baseProject . 'mahasiswa/dashboard.php');
+                        header(
+                            'Location: ' . $baseProject . 'mahasiswa/dashboard.php'
+                        );
                         exit;
 
                     }
@@ -119,10 +136,15 @@ if (isset($_POST['login'])) {
 
 <head>
     <meta charset="utf-8" />
+
     <title>Login | SMART KAS MAHASISWA</title>
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <meta name="title" content="Login | SMART KAS MAHASISWA" />
+
     <meta name="author" content="SMART KAS MAHASISWA" />
+
     <meta name="description" content="Sistem Informasi Kas Mahasiswa" />
 
     <link
@@ -143,7 +165,12 @@ if (isset($_POST['login'])) {
         crossorigin="anonymous"
     />
 
-    <link rel="stylesheet" href="<?= $baseProject ?>assets/css/adminlte.css" />
+    <!-- CSS ADMINLTE -->
+    <link
+        rel="stylesheet"
+        href="<?= htmlspecialchars($baseProject, ENT_QUOTES, 'UTF-8') ?>assets/css/adminlte.css"
+    />
+
 </head>
 
 <body class="login-page bg-body-secondary">
@@ -155,14 +182,16 @@ if (isset($_POST['login'])) {
             <div class="card-header">
 
                 <a
-                    href="<?= $baseProject ?>index.php"
+                    href="<?= htmlspecialchars($baseProject, ENT_QUOTES, 'UTF-8') ?>index.php"
                     class="link-dark text-center link-offset-2 link-opacity-100 link-opacity-50-hover"
                 >
+
                     <h1 class="mb-0">
                         <b>SMART KAS</b>
                         <br />
                         <span class="fs-4">MAHASISWA</span>
                     </h1>
+
                 </a>
 
             </div>
@@ -174,9 +203,11 @@ if (isset($_POST['login'])) {
                 </p>
 
                 <?php if ($error !== '') : ?>
+
                     <div class="alert alert-danger">
                         <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                     </div>
+
                 <?php endif; ?>
 
                 <form action="" method="post">
@@ -278,16 +309,24 @@ if (isset($_POST['login'])) {
                 </form>
 
                 <p class="mb-0 mt-3 text-center">
+
                     Belum punya akun?
-                    <a href="<?= $baseProject ?>register.php" class="text-center">
+
+                    <a
+                        href="<?= htmlspecialchars($baseProject, ENT_QUOTES, 'UTF-8') ?>register.php"
+                        class="text-center"
+                    >
                         Register
                     </a>
+
                 </p>
 
                 <p class="mb-0 mt-3 text-center">
+
                     <small>
                         Sistem Informasi Kas Mahasiswa
                     </small>
+
                 </p>
 
             </div>
@@ -306,7 +345,8 @@ if (isset($_POST['login'])) {
         crossorigin="anonymous"
     ></script>
 
-    <script src="<?= $baseProject ?>assets/js/adminlte.js"></script>
+    <!-- JAVASCRIPT ADMINLTE -->
+    <script src="<?= htmlspecialchars($baseProject, ENT_QUOTES, 'UTF-8') ?>assets/js/adminlte.js"></script>
 
 </body>
 </html>
