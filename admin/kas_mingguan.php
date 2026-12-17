@@ -12,9 +12,10 @@ if (($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-require_once '../config/koneksi.php';
+require_once __DIR__ . '/../config/koneksi.php';
 
 $db = new Database();
+$pdo = $db->getConnection();
 
 function aman($data)
 {
@@ -58,9 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
 
         try {
 
-            // Gunakan koneksi database dari config/koneksi.php
-            $pdo = $db->getConnection();
-
             $pdo->beginTransaction();
 
             // 1. SIMPAN DATA KAS MINGGUAN
@@ -85,6 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
             ]);
 
             $id_kas = $pdo->lastInsertId();
+
+            if (!$id_kas) {
+                throw new Exception("ID kas mingguan gagal dibuat.");
+            }
 
             // 2. TENTUKAN BULAN DAN MINGGU
             $bulan = date('F Y', strtotime($tanggal_mulai));
@@ -116,6 +118,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
 
             $id_tagihan = $pdo->lastInsertId();
 
+            if (!$id_tagihan) {
+                throw new Exception("ID tagihan mingguan gagal dibuat.");
+            }
+
             // 4. BUAT TAGIHAN UNTUK SEMUA MAHASISWA
             $stmt = $pdo->prepare("
                 INSERT INTO pembayaran_tagihan
@@ -134,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
 
             $stmt->execute([$id_tagihan]);
 
-            // SIMPAN SEMUA PROSES
+            // 5. SIMPAN SEMUA PROSES
             $pdo->commit();
 
             header("Location: kas_mingguan.php?status=berhasil");
@@ -142,13 +148,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
 
         } catch (Throwable $e) {
 
-            if (isset($pdo) && $pdo->inTransaction()) {
+            if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
             error_log("Gagal menyimpan kas mingguan: " . $e->getMessage());
 
-            $pesan = "Gagal menyimpan data kas mingguan. Periksa struktur tabel database.";
+            // Pesan sementara untuk mengetahui penyebab error
+            $pesan = "Gagal menyimpan: " . $e->getMessage();
             $jenis_pesan = "danger";
         }
     }
@@ -179,7 +186,8 @@ try {
 
     $data_kas = [];
     error_log("Gagal mengambil data kas mingguan: " . $e->getMessage());
-    $pesan = "Gagal mengambil data kas mingguan.";
+
+    $pesan = "Gagal mengambil data kas mingguan: " . $e->getMessage();
     $jenis_pesan = "danger";
 }
 
