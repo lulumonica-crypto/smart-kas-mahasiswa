@@ -28,19 +28,6 @@ $pdo = new PDO(
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 // =====================================
-// SINKRONISASI TAGIHAN MAHASISWA
-// =====================================
-
-$stmt = $pdo->prepare("
-    INSERT IGNORE INTO pembayaran_tagihan
-    (id_user, id_tagihan, status)
-    SELECT ?, tm.id_tagihan, 'Belum Bayar'
-    FROM tagihan_mingguan tm
-");
-
-$stmt->execute([$id_user]);
-
-// =====================================
 // PROSES PEMBAYARAN
 // =====================================
 
