@@ -40,7 +40,7 @@ function rupiah($angka)
     return "Rp " . number_format((float)$angka, 0, ',', '.');
 }
 
-// MEMBUAT URL BUKTI TRANSFER
+// URL BUKTI TRANSFER
 function urlBukti($path)
 {
     global $baseProject;
@@ -78,22 +78,45 @@ $kolomWajib = [
     'id_pembayaran',
     'id_user',
     'total_nominal',
-    'status_konfirmasi',
-    'metode_pembayaran'
+    'status_konfirmasi'
 ];
 
 foreach ($kolomWajib as $kolom) {
-    if (!in_array($kolom, $kolomPembayaran)) {
+    if (!in_array($kolom, $kolomPembayaran, true)) {
         die("Kolom " . aman($kolom) . " belum tersedia pada tabel pembayaran.");
+    }
+}
+
+// MENENTUKAN KOLOM METODE PEMBAYARAN
+$kolomMetode = null;
+
+foreach (['metode_pembayaran', 'metode_bayar'] as $kolom) {
+    if (in_array($kolom, $kolomPembayaran, true)) {
+        $kolomMetode = $kolom;
+        break;
+    }
+}
+
+if ($kolomMetode === null) {
+    die("Kolom metode pembayaran belum tersedia pada tabel pembayaran.");
+}
+
+// MENENTUKAN KOLOM BUKTI TRANSFER
+$kolomBukti = null;
+
+foreach (['bukti_transfer', 'bukti_pembayaran', 'bukti'] as $kolom) {
+    if (in_array($kolom, $kolomPembayaran, true)) {
+        $kolomBukti = $kolom;
+        break;
     }
 }
 
 // MENENTUKAN KOLOM NAMA MAHASISWA
 $kolomNama = null;
 
-if (in_array('nama_lengkap', $kolomUsers)) {
+if (in_array('nama_lengkap', $kolomUsers, true)) {
     $kolomNama = 'nama_lengkap';
-} elseif (in_array('nama', $kolomUsers)) {
+} elseif (in_array('nama', $kolomUsers, true)) {
     $kolomNama = 'nama';
 }
 
@@ -101,7 +124,7 @@ if (in_array('nama_lengkap', $kolomUsers)) {
 $kolomTanggal = null;
 
 foreach (['tanggal_pembayaran', 'tanggal_bayar', 'created_at'] as $kolom) {
-    if (in_array($kolom, $kolomPembayaran)) {
+    if (in_array($kolom, $kolomPembayaran, true)) {
         $kolomTanggal = $kolom;
         break;
     }
@@ -135,6 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stmt->rowCount() > 0) {
 
             if ($aksi === 'Lunas') {
+
                 $stmtTagihan = $pdo->prepare("
                     UPDATE pembayaran_tagihan
                     SET status = 'Lunas'
@@ -144,6 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmtTagihan->execute([$id]);
 
             } elseif ($aksi === 'Ditolak') {
+
                 $stmtTagihan = $pdo->prepare("
                     UPDATE pembayaran_tagihan
                     SET status = 'Ditolak',
@@ -168,7 +193,7 @@ $where = [];
 $params = [];
 
 if (in_array($metode, ['Cash', 'QRIS'], true)) {
-    $where[] = "p.metode_pembayaran = ?";
+    $where[] = "p.`$kolomMetode` = ?";
     $params[] = $metode;
 }
 
@@ -195,12 +220,22 @@ $selectTanggal = $kolomTanggal !== null
     ? "p.`$kolomTanggal` AS tanggal_pembayaran"
     : "NULL AS tanggal_pembayaran";
 
+// KOLOM METODE
+$selectMetode = "p.`$kolomMetode` AS metode_tampil";
+
+// KOLOM BUKTI
+$selectBukti = $kolomBukti !== null
+    ? "p.`$kolomBukti` AS bukti_tampil"
+    : "NULL AS bukti_tampil";
+
 // AMBIL DATA PEMBAYARAN
 $sql = "
     SELECT
         p.*,
         $selectNama,
-        $selectTanggal
+        $selectTanggal,
+        $selectMetode,
+        $selectBukti
     FROM pembayaran p
     $joinUsers
     $sqlWhere
@@ -209,14 +244,14 @@ $sql = "
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
-$data_pembayaran = $stmt->fetchAll();
+$data_pembayaran = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // REKAP PEMBAYARAN
 $rekap = $pdo->query("
     SELECT
         COALESCE(SUM(
             CASE
-                WHEN metode_pembayaran = 'Cash'
+                WHEN `$kolomMetode` = 'Cash'
                 AND status_konfirmasi = 'Lunas'
                 THEN total_nominal ELSE 0
             END
@@ -224,7 +259,7 @@ $rekap = $pdo->query("
 
         COALESCE(SUM(
             CASE
-                WHEN metode_pembayaran = 'QRIS'
+                WHEN `$kolomMetode` = 'QRIS'
                 AND status_konfirmasi = 'Lunas'
                 THEN total_nominal ELSE 0
             END
@@ -252,7 +287,7 @@ $rekap = $pdo->query("
         ), 0) AS ditolak
 
     FROM pembayaran
-")->fetch();
+")->fetch(PDO::FETCH_ASSOC);
 
 ?>
 
@@ -343,7 +378,6 @@ $rekap = $pdo->query("
             </a>
         </div>
 
-        <!-- NAMA DAN ROLE PENGGUNA -->
         <div class="px-3 py-2 text-white">
             <span class="fw-semibold">
                 <?= aman($_SESSION['nama'] ?? 'Pengguna') ?>
@@ -454,7 +488,6 @@ $rekap = $pdo->query("
             </div>
         </div>
 
-        <!-- CONTENT -->
         <div class="app-content">
             <div class="container-fluid">
 
@@ -503,7 +536,6 @@ $rekap = $pdo->query("
                     </div>
 
                 </div>
-                <!-- END RINGKASAN -->
 
                 <!-- FILTER PEMBAYARAN -->
                 <div class="card mb-4">
@@ -575,7 +607,6 @@ $rekap = $pdo->query("
                     </div>
 
                 </div>
-                <!-- END FILTER -->
 
                 <!-- TABEL PEMBAYARAN -->
                 <div class="card">
@@ -621,34 +652,38 @@ $rekap = $pdo->query("
                                         <td><?= rupiah($p['total_nominal']) ?></td>
 
                                         <td>
-                                            <?php if ($p['metode_pembayaran'] === 'Cash'): ?>
+                                            <?php if ($p['metode_tampil'] === 'Cash'): ?>
+
                                                 <span class="badge bg-success">
                                                     <i class="bi bi-wallet"></i>
                                                     Cash
                                                 </span>
 
-                                            <?php elseif ($p['metode_pembayaran'] === 'QRIS'): ?>
+                                            <?php elseif ($p['metode_tampil'] === 'QRIS'): ?>
+
                                                 <span class="badge bg-primary">
                                                     <i class="bi bi-qr-code"></i>
                                                     QRIS
                                                 </span>
 
                                             <?php else: ?>
+
                                                 <span class="badge bg-secondary">
                                                     Tidak diketahui
                                                 </span>
+
                                             <?php endif; ?>
                                         </td>
 
                                         <!-- BUKTI TRANSFER -->
                                         <td>
                                             <?php
-                                            $fileBukti = $p['bukti_transfer'] ?? '';
+                                            $fileBukti = $p['bukti_tampil'] ?? '';
                                             $urlFile = urlBukti($fileBukti);
                                             $ekstensi = strtolower(pathinfo($fileBukti, PATHINFO_EXTENSION));
                                             ?>
 
-                                            <?php if ($p['metode_pembayaran'] === 'QRIS' && $urlFile !== ''): ?>
+                                            <?php if ($p['metode_tampil'] === 'QRIS' && $urlFile !== ''): ?>
 
                                                 <?php if (in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp'], true)): ?>
 
@@ -696,7 +731,6 @@ $rekap = $pdo->query("
 
                                             <?php endif; ?>
                                         </td>
-                                        <!-- END BUKTI TRANSFER -->
 
                                         <td>
                                             <?= aman($p['tanggal_pembayaran'] ?? '-') ?>
@@ -730,7 +764,6 @@ $rekap = $pdo->query("
 
                                                 <div class="d-flex gap-1">
 
-                                                    <!-- TOMBOL TERIMA -->
                                                     <form method="POST" class="form-konfirmasi">
 
                                                         <input type="hidden"
@@ -753,7 +786,6 @@ $rekap = $pdo->query("
 
                                                     </form>
 
-                                                    <!-- TOMBOL TOLAK -->
                                                     <form method="POST" class="form-konfirmasi">
 
                                                         <input type="hidden"
@@ -786,7 +818,6 @@ $rekap = $pdo->query("
 
                                             <?php endif; ?>
                                         </td>
-                                        <!-- END AKSI PEMBAYARAN -->
 
                                     </tr>
 
@@ -808,13 +839,11 @@ $rekap = $pdo->query("
 
                     </div>
                 </div>
-                <!-- END TABEL PEMBAYARAN -->
 
             </div>
         </div>
 
     </main>
-    <!-- END MAIN CONTENT -->
 
     <!-- FOOTER -->
     <footer class="app-footer">
@@ -827,7 +856,7 @@ $rekap = $pdo->query("
 
 </div>
 
-<!-- DIALOG KONFIRMASI BIASA -->
+<!-- DIALOG KONFIRMASI -->
 <dialog id="dialogKonfirmasi"
         style="border: none; border-radius: 10px; padding: 25px; width: 350px; max-width: 90%; box-shadow: 0 5px 25px rgba(0,0,0,0.2);">
 

@@ -7,47 +7,57 @@ $baseProject = rtrim(str_replace('\\', '/', dirname($scriptDir)), '/');
 $baseProject = ($baseProject === '') ? '/' : $baseProject . '/';
 $baseAdmin = $baseProject . 'admin/';
 
-// CEK LOGIN
-if (!isset($_SESSION['login']) || $_SESSION['login'] !== true || ($_SESSION['role'] ?? '') !== 'admin') {
+// CEK LOGIN DAN ROLE ADMIN
+if (
+    !isset($_SESSION['login']) ||
+    $_SESSION['login'] !== true ||
+    ($_SESSION['role'] ?? '') !== 'admin'
+) {
     header("Location: " . $baseProject . "index.php");
     exit;
 }
 
-// KONEKSI DATABASE
+// KONEKSI DATABASE LOCALHOST DAN HOSTING
 require_once __DIR__ . '/../config/koneksi.php';
 
 $db = new Database();
+
 $reflection = new ReflectionClass($db);
 $property = $reflection->getProperty('db');
 $property->setAccessible(true);
 $pdo = $property->getValue($db);
 
 // FUNGSI
-function rupiah($angka) {
+function rupiah($angka)
+{
     return 'Rp ' . number_format((float)$angka, 0, ',', '.');
 }
 
-function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+function e($value)
+{
+    return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
 // =========================
 // HITUNG SALDO KAS
 // =========================
-function hitungSaldoKas($pdo) {
+function hitungSaldoKas($pdo)
+{
     $stmt = $pdo->query("
         SELECT COALESCE(SUM(total_nominal), 0)
         FROM pembayaran
         WHERE status_konfirmasi = 'Lunas'
     ");
-    $totalPemasukan = (float) $stmt->fetchColumn();
+
+    $totalPemasukan = (float)$stmt->fetchColumn();
 
     $stmt = $pdo->query("
         SELECT COALESCE(SUM(nominal), 0)
         FROM pengeluaran
         WHERE sumber_dana = 'Kas Kelas'
     ");
-    $totalPengeluaran = (float) $stmt->fetchColumn();
+
+    $totalPengeluaran = (float)$stmt->fetchColumn();
 
     return [
         'pemasukan' => $totalPemasukan,
@@ -60,21 +70,39 @@ $error = '';
 $success = '';
 
 // =========================
+// TOKEN KEAMANAN
+// =========================
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+// =========================
 // PROSES TAMBAH DAN HAPUS
 // =========================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $aksi = $_POST['aksi'] ?? '';
 
     try {
 
+        if (!hash_equals(
+            $_SESSION['csrf_token'],
+            $_POST['csrf_token'] ?? ''
+        )) {
+            throw new Exception('Permintaan tidak valid. Silakan muat ulang halaman.');
+        }
+
+        $aksi = $_POST['aksi'] ?? '';
+
+        // =========================
         // TAMBAH PENGELUARAN
+        // =========================
         if ($aksi === 'tambah') {
-            $nominal = (float) ($_POST['nominal'] ?? 0);
+
+            $nominal = (float)($_POST['nominal'] ?? 0);
             $keterangan = trim($_POST['keterangan'] ?? '');
             $tanggal = $_POST['tanggal'] ?? '';
             $metode = $_POST['metode'] ?? 'Cash';
 
-            $idAdmin = (int) ($_SESSION['id_user'] ?? 0);
+            $idAdmin = (int)($_SESSION['id_user'] ?? 0);
 
             if ($nominal <= 0 || $keterangan === '' || $tanggal === '') {
                 throw new Exception('Lengkapi semua data pengeluaran dengan benar.');
@@ -84,24 +112,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new Exception('Metode pembayaran tidak valid.');
             }
 
+            $tanggalObj = DateTime::createFromFormat('Y-m-d', $tanggal);
+
+            if (!$tanggalObj || $tanggalObj->format('Y-m-d') !== $tanggal) {
+                throw new Exception('Tanggal pengeluaran tidak valid.');
+            }
+
             if ($idAdmin <= 0) {
                 throw new Exception('ID admin tidak ditemukan dalam session. Silakan login ulang.');
             }
 
-            // Pastikan admin terdaftar
+            // PASTIKAN ADMIN TERDAFTAR
             $cekAdmin = $pdo->prepare("
                 SELECT id_user
                 FROM users
                 WHERE id_user = ?
                 AND role = 'admin'
             ");
+
             $cekAdmin->execute([$idAdmin]);
 
             if (!$cekAdmin->fetch()) {
                 throw new Exception('ID admin tidak ditemukan di database users.');
             }
 
-            // Hitung saldo terbaru sebelum menyimpan
+            // HITUNG SALDO TERBARU
             $saldoKas = hitungSaldoKas($pdo);
 
             if ($saldoKas['saldo'] <= 0) {
@@ -117,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
 
-            // Simpan pengeluaran dari kas kelas
+            // SIMPAN PENGELUARAN DARI KAS KELAS
             $stmt = $pdo->prepare("
                 INSERT INTO pengeluaran
                 (tanggal, keterangan, nominal, metode, dicatat_oleh, sumber_dana)
@@ -136,9 +171,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success = 'Pengeluaran berhasil disimpan!';
         }
 
+        // =========================
         // HAPUS PENGELUARAN
-        if ($aksi === 'hapus') {
-            $id = (int) ($_POST['id_pengeluaran'] ?? 0);
+        // =========================
+        elseif ($aksi === 'hapus') {
+
+            $id = (int)($_POST['id_pengeluaran'] ?? 0);
 
             if ($id <= 0) {
                 throw new Exception('ID pengeluaran tidak valid.');
@@ -173,7 +211,8 @@ $stmt = $pdo->query("
     FROM pengeluaran
     ORDER BY tanggal DESC, id_pengeluaran DESC
 ");
-$dataPengeluaran = $stmt->fetchAll();
+
+$dataPengeluaran = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $totalPengeluaran = $saldoKas['pengeluaran'];
 $totalPemasukan = $saldoKas['pemasukan'];
@@ -183,36 +222,54 @@ $jumlahPengeluaran = count($dataPengeluaran);
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <title>Pengeluaran Kas - SMART KAS MAHASISWA</title>
 
     <link rel="stylesheet" href="<?= $baseProject ?>assets/css/adminlte.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
 </head>
 
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+
 <div class="app-wrapper">
 
+    <!-- NAVBAR -->
     <nav class="app-header navbar navbar-expand bg-body">
         <div class="container-fluid">
+
             <ul class="navbar-nav">
+
                 <li class="nav-item">
-                    <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button">
+                    <a class="nav-link"
+                       data-lte-toggle="sidebar"
+                       href="#"
+                       role="button">
                         <i class="bi bi-list"></i>
                     </a>
                 </li>
+
                 <li class="nav-item">
                     <a href="<?= $baseAdmin ?>dashboard.php" class="nav-link">
                         SMART KAS MAHASISWA
                     </a>
                 </li>
+
             </ul>
+
         </div>
     </nav>
+    <!-- END NAVBAR -->
 
-    <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+    <!-- SIDEBAR -->
+    <aside class="app-sidebar bg-body-secondary shadow"
+           data-bs-theme="dark">
+
         <div class="sidebar-brand">
             <a href="<?= $baseAdmin ?>dashboard.php" class="brand-link">
                 <span class="brand-text fw-light">
@@ -221,18 +278,22 @@ $jumlahPengeluaran = count($dataPengeluaran);
             </a>
         </div>
 
-        <!-- NAMA DAN ROLE PENGGUNA -->
         <div class="px-3 py-2 text-white">
+
             <span class="fw-semibold">
                 <?= e($_SESSION['nama'] ?? 'Pengguna') ?>
             </span>
+
             <small class="text-white-50">
                 / <?= ucfirst(e($_SESSION['role'] ?? 'mahasiswa')) ?>
             </small>
+
         </div>
 
         <div class="sidebar-wrapper">
+
             <nav class="mt-2">
+
                 <ul class="nav sidebar-menu flex-column" role="menu">
 
                     <li class="nav-item">
@@ -294,10 +355,15 @@ $jumlahPengeluaran = count($dataPengeluaran);
                     </li>
 
                 </ul>
-            </nav>
-        </div>
-    </aside>
 
+            </nav>
+
+        </div>
+
+    </aside>
+    <!-- END SIDEBAR -->
+
+    <!-- MAIN CONTENT -->
     <main class="app-main">
 
         <div class="app-content-header">
@@ -307,8 +373,10 @@ $jumlahPengeluaran = count($dataPengeluaran);
         </div>
 
         <div class="app-content">
+
             <div class="container-fluid">
 
+                <!-- PESAN -->
                 <?php if ($success): ?>
                     <div class="alert alert-success">
                         <?= e($success) ?>
@@ -321,6 +389,7 @@ $jumlahPengeluaran = count($dataPengeluaran);
                     </div>
                 <?php endif; ?>
 
+                <!-- RINGKASAN SALDO -->
                 <div class="row">
 
                     <div class="col-md-4">
@@ -351,11 +420,15 @@ $jumlahPengeluaran = count($dataPengeluaran);
                     </div>
 
                 </div>
+                <!-- END RINGKASAN -->
 
+                <!-- FORM TAMBAH PENGELUARAN -->
                 <div class="row">
 
                     <div class="col-md-6">
+
                         <div class="card card-primary card-outline">
+
                             <div class="card-header">
                                 <h3 class="card-title">
                                     <i class="bi bi-plus-circle me-1"></i>
@@ -364,83 +437,138 @@ $jumlahPengeluaran = count($dataPengeluaran);
                             </div>
 
                             <form method="POST">
+
+                                <input type="hidden" name="csrf_token"
+                                       value="<?= e($_SESSION['csrf_token']) ?>">
+
                                 <input type="hidden" name="aksi" value="tambah">
 
                                 <div class="card-body">
 
                                     <div class="mb-3">
-                                        <label class="form-label">Nominal Pengeluaran</label>
-                                        <input type="number" name="nominal"
+
+                                        <label class="form-label">
+                                            Nominal Pengeluaran
+                                        </label>
+
+                                        <input type="number"
+                                               name="nominal"
                                                class="form-control"
-                                               min="1" step="1"
+                                               min="1"
+                                               step="1"
                                                max="<?= max(0, $saldoTersedia) ?>"
                                                placeholder="Masukkan nominal"
                                                required>
+
                                         <small class="text-muted">
                                             Saldo tersedia: <?= rupiah($saldoTersedia) ?>
                                         </small>
+
                                     </div>
 
                                     <div class="mb-3">
-                                        <label class="form-label">Keterangan</label>
+
+                                        <label class="form-label">
+                                            Keterangan
+                                        </label>
+
                                         <textarea name="keterangan"
                                                   class="form-control"
                                                   rows="3"
                                                   placeholder="Contoh: Membeli alat kebersihan"
                                                   required></textarea>
+
                                     </div>
 
                                     <div class="mb-3">
-                                        <label class="form-label">Tanggal</label>
+
+                                        <label class="form-label">
+                                            Tanggal
+                                        </label>
+
                                         <input type="date"
                                                name="tanggal"
                                                class="form-control"
                                                value="<?= date('Y-m-d') ?>"
                                                required>
+
                                     </div>
 
                                     <div class="mb-3">
-                                        <label class="form-label">Metode Pembayaran</label>
-                                        <select name="metode" class="form-select" required>
+
+                                        <label class="form-label">
+                                            Metode Pembayaran
+                                        </label>
+
+                                        <select name="metode"
+                                                class="form-select"
+                                                required>
+
                                             <option value="Cash">Cash</option>
                                             <option value="QRIS">QRIS</option>
+
                                         </select>
+
                                     </div>
 
                                     <div class="mb-3">
-                                        <label class="form-label">Sumber Dana</label>
-                                        <input type="text" class="form-control"
-                                               value="Kas Kelas" readonly>
+
+                                        <label class="form-label">
+                                            Sumber Dana
+                                        </label>
+
+                                        <input type="text"
+                                               class="form-control"
+                                               value="Kas Kelas"
+                                               readonly>
+
                                     </div>
 
                                 </div>
 
                                 <div class="card-footer">
-                                    <button type="submit" class="btn btn-primary"
-                                        <?= $saldoTersedia <= 0 ? 'disabled' : '' ?>>
+
+                                    <button type="submit"
+                                            class="btn btn-primary"
+                                            <?= $saldoTersedia <= 0 ? 'disabled' : '' ?>>
+
                                         <i class="bi bi-save me-1"></i>
                                         Simpan Pengeluaran
+
                                     </button>
 
                                     <?php if ($saldoTersedia <= 0): ?>
+
                                         <small class="d-block text-danger mt-2">
                                             Pengeluaran belum bisa ditambahkan karena saldo kas kosong.
                                         </small>
+
                                     <?php endif; ?>
+
                                 </div>
+
                             </form>
+
                         </div>
+
                     </div>
 
                 </div>
+                <!-- END FORM -->
 
+                <!-- DAFTAR PENGELUARAN -->
                 <div class="card">
+
                     <div class="card-header">
-                        <h3 class="card-title">Daftar Pengeluaran Kas</h3>
+                        <h3 class="card-title">
+                            Daftar Pengeluaran Kas
+                        </h3>
                     </div>
 
                     <div class="card-body table-responsive">
+
                         <table class="table table-bordered table-striped align-middle">
+
                             <thead>
                                 <tr>
                                     <th width="50">No</th>
@@ -455,55 +583,108 @@ $jumlahPengeluaran = count($dataPengeluaran);
                             </thead>
 
                             <tbody>
+
                             <?php if (empty($dataPengeluaran)): ?>
+
                                 <tr>
                                     <td colspan="8" class="text-center">
                                         Belum ada data pengeluaran.
                                     </td>
                                 </tr>
+
                             <?php else: ?>
+
                                 <?php foreach ($dataPengeluaran as $i => $row): ?>
+
                                     <tr>
+
                                         <td><?= $i + 1 ?></td>
-                                        <td><?= date('d-m-Y', strtotime($row['tanggal'])) ?></td>
-                                        <td><?= e($row['keterangan']) ?></td>
-                                        <td><?= rupiah($row['nominal']) ?></td>
-                                        <td><?= e($row['metode']) ?></td>
-                                        <td><?= e($row['sumber_dana']) ?></td>
-                                        <td><?= e($row['dicatat_oleh']) ?></td>
+
                                         <td>
-                                            <form method="POST" class="d-inline"
+                                            <?= date('d-m-Y', strtotime($row['tanggal'])) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= e($row['keterangan']) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= rupiah($row['nominal']) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= e($row['metode']) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= e($row['sumber_dana']) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= e($row['dicatat_oleh']) ?>
+                                        </td>
+
+                                        <td>
+
+                                            <form method="POST"
+                                                  class="d-inline"
                                                   onsubmit="return confirm('Yakin ingin menghapus pengeluaran ini?')">
 
-                                                <input type="hidden" name="aksi" value="hapus">
+                                                <input type="hidden"
+                                                       name="csrf_token"
+                                                       value="<?= e($_SESSION['csrf_token']) ?>">
 
-                                                <input type="hidden" name="id_pengeluaran"
+                                                <input type="hidden"
+                                                       name="aksi"
+                                                       value="hapus">
+
+                                                <input type="hidden"
+                                                       name="id_pengeluaran"
                                                        value="<?= (int)$row['id_pengeluaran'] ?>">
 
-                                                <button type="submit" class="btn btn-danger btn-sm">
-                                                    <i class="bi bi-trash"></i> Hapus
+                                                <button type="submit"
+                                                        class="btn btn-danger btn-sm">
+
+                                                    <i class="bi bi-trash"></i>
+                                                    Hapus
+
                                                 </button>
 
                                             </form>
+
                                         </td>
+
                                     </tr>
+
                                 <?php endforeach; ?>
+
                             <?php endif; ?>
+
                             </tbody>
 
                         </table>
+
                     </div>
+
                 </div>
+                <!-- END DAFTAR PENGELUARAN -->
 
             </div>
-        </div>
-    </main>
 
+        </div>
+
+    </main>
+    <!-- END MAIN CONTENT -->
+
+    <!-- FOOTER -->
     <footer class="app-footer">
+
         <strong>SMART KAS MAHASISWA</strong>
+
         <div class="float-end d-none d-sm-inline">
             Sistem Informasi Kas Kelas
         </div>
+
     </footer>
 
 </div>
