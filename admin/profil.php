@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -33,19 +34,23 @@ $pesan = '';
 $jenis_pesan = 'success';
 $id_user = (int)($_SESSION['id_user'] ?? 0);
 
+if ($id_user <= 0) {
+    die("ID pengguna tidak ditemukan di session. Silakan logout dan login kembali.");
+}
+
 // AMBIL DATA ADMIN
 try {
     $data_admin = $db->sql("
         SELECT id_user, nim, nama_lengkap, no_hp
         FROM users
-        WHERE id_user = $id_user AND role = 'admin'
+        WHERE id_user = :id_user AND role = 'admin'
         LIMIT 1
-    ");
+    ", ['id_user' => $id_user]);
 
-    $admin = $data_admin[0] ?? null;
+    $admin = $data_admin->fetch(PDO::FETCH_ASSOC);
 
     if (!$admin) {
-        die("Data admin tidak ditemukan.");
+        die("Data admin tidak ditemukan. Periksa ID pengguna dan role akun.");
     }
 
 } catch (Throwable $e) {
@@ -71,46 +76,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cek_nim = $db->sql("
                 SELECT id_user
                 FROM users
-                WHERE nim = '" . addslashes($nim) . "'
-                AND id_user != $id_user
+                WHERE nim = :nim
+                AND id_user != :id_user
                 LIMIT 1
-            ");
+            ", [
+                'nim' => $nim,
+                'id_user' => $id_user
+            ]);
 
-            if (!empty($cek_nim)) {
+            if ($cek_nim->fetch(PDO::FETCH_ASSOC)) {
                 $pesan = 'NIM sudah digunakan akun lain.';
                 $jenis_pesan = 'danger';
 
             } else {
 
-                // UPDATE DATA PROFIL
-                $nama_sql = addslashes($nama);
-                $nim_sql = addslashes($nim);
-                $hp_sql = addslashes($no_hp);
+                // VALIDASI PASSWORD
+                if ($password_baru !== '' && strlen($password_baru) < 6) {
+                    throw new Exception("Password minimal 6 karakter.");
+                }
 
+                // UPDATE DATA PROFIL
                 $db->sql("
                     UPDATE users
-                    SET nama_lengkap = '$nama_sql',
-                        nim = '$nim_sql',
-                        no_hp = '$hp_sql'
-                    WHERE id_user = $id_user
+                    SET nama_lengkap = :nama,
+                        nim = :nim,
+                        no_hp = :no_hp
+                    WHERE id_user = :id_user
                     AND role = 'admin'
-                ");
+                ", [
+                    'nama' => $nama,
+                    'nim' => $nim,
+                    'no_hp' => $no_hp,
+                    'id_user' => $id_user
+                ]);
 
                 // UPDATE PASSWORD JIKA DIISI
                 if ($password_baru !== '') {
-
-                    if (strlen($password_baru) < 6) {
-                        throw new Exception("Password minimal 6 karakter.");
-                    }
-
                     $password_sql = md5($password_baru);
 
                     $db->sql("
                         UPDATE users
-                        SET password = '$password_sql'
-                        WHERE id_user = $id_user
+                        SET password = :password
+                        WHERE id_user = :id_user
                         AND role = 'admin'
-                    ");
+                    ", [
+                        'password' => $password_sql,
+                        'id_user' => $id_user
+                    ]);
                 }
 
                 // UPDATE SESSION
@@ -123,11 +135,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $data_admin = $db->sql("
                     SELECT id_user, nim, nama_lengkap, no_hp
                     FROM users
-                    WHERE id_user = $id_user
+                    WHERE id_user = :id_user
                     LIMIT 1
-                ");
+                ", ['id_user' => $id_user]);
 
-                $admin = $data_admin[0] ?? $admin;
+                $admin = $data_admin->fetch(PDO::FETCH_ASSOC) ?: $admin;
             }
 
         } catch (Throwable $e) {
@@ -181,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        href="#"
                        data-bs-toggle="dropdown">
                         <i class="bi bi-person-circle"></i>
-                        <?= aman($_SESSION['nama'] ?? 'Admin') ?>
+                        <?= aman($admin['nama_lengkap'] ?? 'Admin') ?>
                     </a>
 
                     <ul class="dropdown-menu dropdown-menu-end">
@@ -210,7 +222,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <aside class="app-sidebar bg-body-secondary shadow"
            data-bs-theme="dark">
 
-        <!-- NAMA APLIKASI -->
         <div class="sidebar-brand">
             <a href="<?= $baseAdmin ?>dashboard.php" class="brand-link">
                 <span class="brand-text fw-light">
@@ -222,10 +233,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- NAMA DAN ROLE PENGGUNA -->
         <div class="px-3 py-2 text-white">
             <span class="fw-semibold">
-                <?= aman($_SESSION['nama'] ?? 'Pengguna') ?>
+                <?= aman($admin['nama_lengkap'] ?? 'Pengguna') ?>
             </span>
             <small class="text-white-50">
-                / <?= ucfirst(aman($_SESSION['role'] ?? 'mahasiswa')) ?>
+                / <?= ucfirst(aman($_SESSION['role'] ?? 'admin')) ?>
             </small>
         </div>
 

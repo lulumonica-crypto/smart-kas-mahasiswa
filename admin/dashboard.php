@@ -1,10 +1,9 @@
+
 <?php
 session_start();
 
 /* =====================================
    BASE URL OTOMATIS
-   LOCALHOST: /smart_kas_mahasiswa/
-   HOSTING:   /
 ===================================== */
 
 $scriptDir = str_replace(
@@ -75,12 +74,7 @@ function rupiah($angka)
 function ambilTotal($db, $sql)
 {
     $hasil = $db->sql($sql);
-
-    if (is_array($hasil)) {
-        $data = $hasil[0] ?? [];
-    } else {
-        $data = [];
-    }
+    $data = $hasil->fetch(PDO::FETCH_ASSOC);
 
     return $data['total'] ?? 0;
 }
@@ -112,7 +106,7 @@ try {
     $total_pembayaran = ambilTotal($db, "
         SELECT COALESCE(SUM(total_nominal), 0) AS total
         FROM pembayaran
-        WHERE status_konfirmasi = 'Lunas'
+        WHERE LOWER(TRIM(status_konfirmasi)) = 'lunas'
     ");
 
     $total_pengeluaran = ambilTotal($db, "
@@ -133,6 +127,8 @@ try {
     ");
 
 } catch (Throwable $e) {
+
+    error_log("Dashboard admin: " . $e->getMessage());
 
     $error_database = "Gagal mengambil data dashboard. Periksa koneksi dan struktur tabel database.";
 
@@ -277,7 +273,6 @@ $saldo = (float)$total_pembayaran - (float)$total_pengeluaran;
             </small>
 
         </div>
-        <!-- END NAMA DAN ROLE PENGGUNA -->
 
         <div class="sidebar-wrapper">
 

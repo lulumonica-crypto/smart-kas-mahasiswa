@@ -1,9 +1,10 @@
+
 <?php
 session_start();
 
 require_once __DIR__ . '/../config/koneksi.php';
 
-// Deteksi otomatis alamat dasar proyek
+// Deteksi alamat dasar proyek
 $scriptDir = str_replace(
     '\\',
     '/',
@@ -31,41 +32,45 @@ if (
     exit;
 }
 
-$database = new Database();
-
-// Data mahasiswa yang login
-$nim = $_SESSION['nim'] ?? '';
-
-$mahasiswa = $database->get("users", [
-    "nim" => $nim
-]);
-
-if (!$mahasiswa) {
-    session_destroy();
-    header("Location: " . $baseProject . "index.php");
-    exit;
-}
-
-$nama = $mahasiswa['nama_lengkap'];
-$id_user = $mahasiswa['id_user'];
-
-// Data ringkasan pembayaran
+// Nilai awal
 $total_tagihan = 0;
 $total_dibayar = 0;
 $sisa_tagihan = 0;
 
 try {
-    $pdo = new PDO(
-        "mysql:host=localhost;dbname=db_kas_mahasiswa;port=3306;charset=utf8mb4",
-        "root",
-        "",
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-        ]
-    );
+    // Gunakan koneksi database dari config
+    $database = new Database();
+    $pdo = $database->getConnection();
 
-    // Menghitung ringkasan tagihan mahasiswa
+    // Ambil NIM dari session
+    $nim = $_SESSION['nim'] ?? '';
+
+    if (empty($nim)) {
+        die("NIM pada session tidak ditemukan. Silakan login kembali.");
+    }
+
+    // Ambil data profil mahasiswa
+    $stmt = $pdo->prepare("
+        SELECT id_user, nim, nama_lengkap, no_hp
+        FROM users
+        WHERE nim = :nim
+        LIMIT 1
+    ");
+
+    $stmt->execute([
+        'nim' => $nim
+    ]);
+
+    $mahasiswa = $stmt->fetch();
+
+    if (!$mahasiswa) {
+        die("Data profil mahasiswa tidak ditemukan di database.");
+    }
+
+    $nama = $mahasiswa['nama_lengkap'];
+    $id_user = $mahasiswa['id_user'];
+
+    // Ambil ringkasan pembayaran
     $query = "
         SELECT
             COALESCE(SUM(tm.nominal), 0) AS total_tagihan,
@@ -105,8 +110,9 @@ try {
     ";
 
     $stmt = $pdo->prepare($query);
+
     $stmt->execute([
-        ':id_user' => $id_user
+        'id_user' => $id_user
     ]);
 
     $ringkasan = $stmt->fetch();
@@ -116,7 +122,8 @@ try {
     $sisa_tagihan = (int) $ringkasan['sisa_tunggakan'];
 
 } catch (PDOException $e) {
-    error_log("Gagal mengambil ringkasan kas: " . $e->getMessage());
+    error_log("Gagal mengambil data dashboard: " . $e->getMessage());
+    die("Gagal mengambil data dari database. Periksa tabel dan koneksi database.");
 }
 ?>
 
@@ -130,7 +137,7 @@ try {
     <title>Dashboard Mahasiswa | SMART KAS</title>
 
     <link rel="stylesheet"
-          href="<?= $baseProject ?>assets/css/adminlte.css">
+          href="<?= htmlspecialchars($baseProject) ?>assets/css/adminlte.css">
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -142,11 +149,9 @@ try {
 
     <!-- Navbar -->
     <nav class="app-header navbar navbar-expand bg-body">
-
         <div class="container-fluid">
 
             <ul class="navbar-nav">
-
                 <li class="nav-item">
                     <a class="nav-link"
                        data-lte-toggle="sidebar"
@@ -155,22 +160,18 @@ try {
                         <i class="bi bi-list"></i>
                     </a>
                 </li>
-
             </ul>
 
             <ul class="navbar-nav ms-auto">
-
                 <li class="nav-item">
                     <span class="nav-link">
                         <i class="bi bi-person-circle"></i>
                         <?= htmlspecialchars($nama) ?>
                     </span>
                 </li>
-
             </ul>
 
         </div>
-
     </nav>
 
     <!-- Sidebar -->
@@ -181,7 +182,6 @@ try {
 
         <!-- Content Header -->
         <div class="app-content-header">
-
             <div class="container-fluid">
 
                 <div class="row">
@@ -193,8 +193,11 @@ try {
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-end">
                             <li class="breadcrumb-item">
-                                <a href="<?= $baseMahasiswa ?>dashboard.php">Home</a>
+                                <a href="<?= htmlspecialchars($baseMahasiswa) ?>dashboard.php">
+                                    Home
+                                </a>
                             </li>
+
                             <li class="breadcrumb-item active">
                                 Dashboard
                             </li>
@@ -202,19 +205,15 @@ try {
                     </div>
 
                 </div>
-
             </div>
-
         </div>
 
         <!-- Content Body -->
         <div class="app-content">
-
             <div class="container-fluid">
 
                 <!-- Selamat Datang -->
                 <div class="card mb-4">
-
                     <div class="card-body">
 
                         <h4>
@@ -222,20 +221,21 @@ try {
                             <?= htmlspecialchars($nama) ?>!
                         </h4>
 
-                    </div>
+                        <p class="mb-0">
+                            Selamat datang di Sistem Informasi Kas Mahasiswa.
+                        </p>
 
+                    </div>
                 </div>
 
-                <!-- Ringkasan -->
+                <!-- Ringkasan Pembayaran -->
                 <div class="row">
 
                     <!-- Total Tagihan -->
                     <div class="col-lg-4 col-12">
-
                         <div class="small-box text-bg-primary">
 
                             <div class="inner">
-
                                 <h3>
                                     Rp <?= number_format(
                                         $total_tagihan,
@@ -246,7 +246,6 @@ try {
                                 </h3>
 
                                 <p>Total Tagihan Kas</p>
-
                             </div>
 
                             <div class="small-box-icon">
@@ -254,16 +253,13 @@ try {
                             </div>
 
                         </div>
-
                     </div>
 
                     <!-- Sudah Dibayar -->
                     <div class="col-lg-4 col-12">
-
                         <div class="small-box text-bg-success">
 
                             <div class="inner">
-
                                 <h3>
                                     Rp <?= number_format(
                                         $total_dibayar,
@@ -274,7 +270,6 @@ try {
                                 </h3>
 
                                 <p>Total Sudah Dibayar</p>
-
                             </div>
 
                             <div class="small-box-icon">
@@ -282,16 +277,13 @@ try {
                             </div>
 
                         </div>
-
                     </div>
 
                     <!-- Tunggakan -->
                     <div class="col-lg-4 col-12">
-
                         <div class="small-box text-bg-danger">
 
                             <div class="inner">
-
                                 <h3>
                                     Rp <?= number_format(
                                         $sisa_tagihan,
@@ -302,7 +294,6 @@ try {
                                 </h3>
 
                                 <p>Sisa Tunggakan</p>
-
                             </div>
 
                             <div class="small-box-icon">
@@ -310,7 +301,6 @@ try {
                             </div>
 
                         </div>
-
                     </div>
 
                 </div>
@@ -333,7 +323,7 @@ try {
                             pembayaran secara berkala.
                         </p>
 
-                        <a href="<?= $baseMahasiswa ?>pembayaran_kas.php"
+                        <a href="<?= htmlspecialchars($baseMahasiswa) ?>pembayaran_kas.php"
                            class="btn btn-primary">
 
                             <i class="bi bi-credit-card me-1"></i>
@@ -341,7 +331,7 @@ try {
 
                         </a>
 
-                        <a href="<?= $baseMahasiswa ?>riwayat_pembayaran.php"
+                        <a href="<?= htmlspecialchars($baseMahasiswa) ?>riwayat_pembayaran.php"
                            class="btn btn-secondary">
 
                             <i class="bi bi-clock-history me-1"></i>
@@ -350,11 +340,9 @@ try {
                         </a>
 
                     </div>
-
                 </div>
 
             </div>
-
         </div>
 
     </main>
@@ -373,7 +361,7 @@ try {
 
 </div>
 
-<script src="<?= $baseProject ?>assets/js/adminlte.js"></script>
+<script src="<?= htmlspecialchars($baseProject) ?>assets/js/adminlte.js"></script>
 
 </body>
 </html>

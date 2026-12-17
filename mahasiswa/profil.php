@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -52,17 +53,24 @@ $pesan = '';
 $jenis_pesan = 'success';
 $id_user = (int)($_SESSION['id_user'] ?? 0);
 
+// CEK ID USER
+if ($id_user <= 0) {
+    die("ID pengguna tidak ditemukan. Silakan login kembali.");
+}
+
 // AMBIL DATA MAHASISWA
 try {
     $data_mahasiswa = $db->sql("
         SELECT id_user, nim, nama_lengkap, no_hp
         FROM users
-        WHERE id_user = $id_user
+        WHERE id_user = :id_user
         AND role = 'mahasiswa'
         LIMIT 1
-    ");
+    ", [
+        'id_user' => $id_user
+    ]);
 
-    $mahasiswa = $data_mahasiswa[0] ?? null;
+    $mahasiswa = $data_mahasiswa->fetch(PDO::FETCH_ASSOC);
 
     if (!$mahasiswa) {
         die("Data mahasiswa tidak ditemukan.");
@@ -96,17 +104,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
 
             // CEK NIM SUDAH DIGUNAKAN
-            $nim_sql = addslashes($nim);
-
             $cek_nim = $db->sql("
                 SELECT id_user
                 FROM users
-                WHERE nim = '$nim_sql'
-                AND id_user != $id_user
+                WHERE nim = :nim
+                AND id_user != :id_user
                 LIMIT 1
-            ");
+            ", [
+                'nim' => $nim,
+                'id_user' => $id_user
+            ]);
 
-            if (!empty($cek_nim)) {
+            if ($cek_nim->fetch(PDO::FETCH_ASSOC)) {
 
                 $pesan = 'NIM sudah digunakan akun lain.';
                 $jenis_pesan = 'danger';
@@ -114,17 +123,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
 
                 // UPDATE DATA PROFIL
-                $nama_sql = addslashes($nama);
-                $hp_sql = addslashes($no_hp);
-
                 $db->sql("
                     UPDATE users
-                    SET nama_lengkap = '$nama_sql',
-                        nim = '$nim_sql',
-                        no_hp = '$hp_sql'
-                    WHERE id_user = $id_user
+                    SET nama_lengkap = :nama,
+                        nim = :nim,
+                        no_hp = :no_hp
+                    WHERE id_user = :id_user
                     AND role = 'mahasiswa'
-                ");
+                ", [
+                    'nama' => $nama,
+                    'nim' => $nim,
+                    'no_hp' => $no_hp,
+                    'id_user' => $id_user
+                ]);
 
                 // UPDATE PASSWORD JIKA DIISI
                 if ($password_baru !== '') {
@@ -133,10 +144,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $db->sql("
                         UPDATE users
-                        SET password = '$password_sql'
-                        WHERE id_user = $id_user
+                        SET password = :password
+                        WHERE id_user = :id_user
                         AND role = 'mahasiswa'
-                    ");
+                    ", [
+                        'password' => $password_sql,
+                        'id_user' => $id_user
+                    ]);
                 }
 
                 // UPDATE SESSION
@@ -150,12 +164,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $data_mahasiswa = $db->sql("
                     SELECT id_user, nim, nama_lengkap, no_hp
                     FROM users
-                    WHERE id_user = $id_user
+                    WHERE id_user = :id_user
                     AND role = 'mahasiswa'
                     LIMIT 1
-                ");
+                ", [
+                    'id_user' => $id_user
+                ]);
 
-                $mahasiswa = $data_mahasiswa[0] ?? $mahasiswa;
+                $mahasiswa = $data_mahasiswa->fetch(PDO::FETCH_ASSOC) ?: $mahasiswa;
             }
 
         } catch (Throwable $e) {
@@ -217,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        data-bs-toggle="dropdown">
 
                         <i class="bi bi-person-circle"></i>
-                        <?= aman($_SESSION['nama'] ?? 'Mahasiswa') ?>
+                        <?= aman($mahasiswa['nama_lengkap'] ?? 'Mahasiswa') ?>
 
                     </a>
 

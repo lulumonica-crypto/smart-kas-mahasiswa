@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -57,17 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
 
         try {
 
-            // Koneksi PDO
-            $pdo = new PDO(
-                "mysql:host=localhost;port=3306;dbname=db_kas_mahasiswa;charset=utf8mb4",
-                "root",
-                ""
-            );
-
-            $pdo->setAttribute(
-                PDO::ATTR_ERRMODE,
-                PDO::ERRMODE_EXCEPTION
-            );
+            // Gunakan koneksi database dari config/koneksi.php
+            $pdo = $db->getConnection();
 
             $pdo->beginTransaction();
 
@@ -154,7 +146,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
                 $pdo->rollBack();
             }
 
-            $pesan = "Gagal menyimpan data: " . $e->getMessage();
+            error_log("Gagal menyimpan kas mingguan: " . $e->getMessage());
+
+            $pesan = "Gagal menyimpan data kas mingguan. Periksa struktur tabel database.";
             $jenis_pesan = "danger";
         }
     }
@@ -179,11 +173,12 @@ try {
         SELECT *
         FROM kas_mingguan
         ORDER BY tanggal_mulai DESC, id_kas DESC
-    ");
+    ")->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (Throwable $e) {
 
     $data_kas = [];
+    error_log("Gagal mengambil data kas mingguan: " . $e->getMessage());
     $pesan = "Gagal mengambil data kas mingguan.";
     $jenis_pesan = "danger";
 }
