@@ -1,3 +1,4 @@
+
 <?php
 
 class Database
@@ -23,7 +24,7 @@ class Database
 
         try {
             $this->db = new PDO(
-                "mysql:host=$server;port=3306;dbname=$database;charset=utf8mb4",
+                "mysql:host={$server};port=3306;dbname={$database};charset=utf8mb4",
                 $username,
                 $password,
                 [
@@ -33,8 +34,8 @@ class Database
                 ]
             );
         } catch (PDOException $e) {
-            error_log($e->getMessage());
-            die("Koneksi database gagal. Periksa konfigurasi database InfinityFree.");
+            error_log("Koneksi database gagal: " . $e->getMessage());
+            die("Koneksi database gagal. Periksa pengaturan database.");
         }
     }
 
@@ -51,10 +52,13 @@ class Database
     public function getWhere($table, $where)
     {
         $column = array_key_first($where);
+
         $stmt = $this->db->prepare(
             "SELECT * FROM `$table` WHERE `$column` = :value LIMIT 1"
         );
+
         $stmt->execute(['value' => $where[$column]]);
+
         return $stmt->fetch();
     }
 
@@ -66,31 +70,42 @@ class Database
     public function countWhere($table, $where)
     {
         $column = array_key_first($where);
+
         $stmt = $this->db->prepare(
             "SELECT COUNT(*) FROM `$table` WHERE `$column` = :value"
         );
+
         $stmt->execute(['value' => $where[$column]]);
+
         return $stmt->fetchColumn();
     }
 
     public function del($table, $where)
     {
         $column = array_key_first($where);
+
         $stmt = $this->db->prepare(
             "DELETE FROM `$table` WHERE `$column` = :value"
         );
+
         return $stmt->execute(['value' => $where[$column]]);
     }
 
     public function insert($table, $data)
     {
         $columns = array_keys($data);
-        $fields = implode(',', array_map(fn($v) => "`$v`", $columns));
+
+        $fields = implode(',', array_map(
+            fn($value) => "`$value`",
+            $columns
+        ));
+
         $params = ':' . implode(',:', $columns);
 
         $stmt = $this->db->prepare(
             "INSERT INTO `$table` ($fields) VALUES ($params)"
         );
+
         return $stmt->execute($data);
     }
 
@@ -107,6 +122,7 @@ class Database
              . " WHERE `$column` = :where_value";
 
         $data['where_value'] = $where[$column];
+
         $stmt = $this->db->prepare($sql);
 
         return $stmt->execute($data);
@@ -116,6 +132,7 @@ class Database
     {
         $stmt = $this->db->prepare($query);
         $stmt->execute($params);
+
         return $stmt;
     }
 }
