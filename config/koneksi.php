@@ -1,3 +1,4 @@
+
 <?php
 class Database
 {
@@ -10,7 +11,7 @@ class Database
 
     public function __construct()
     {
-        // DETEKSI OTOMATIS LOKALHOST DAN HOSTING
+        // DETEKSI LOKALHOST ATAU HOSTING
         $host = strtolower($_SERVER['HTTP_HOST'] ?? 'localhost');
         $host = explode(':', $host)[0];
 
@@ -18,20 +19,28 @@ class Database
             $host === 'localhost' ||
             $host === '127.0.0.1'
         ) {
+            // =================================
             // DATABASE XAMPP
+            // =================================
             $this->servername = "localhost";
             $this->username = "root";
             $this->password = "";
             $this->dbname = "db_kas_mahasiswa";
 
         } else {
+            // =================================
             // DATABASE INFINITYFREE
+            // =================================
             $this->servername = "sql212.infinityfree.com";
             $this->username = "if0_43721320";
-            $this->password = "ISI_PASSWORD_BARU_KAMU";
+
+            // GANTI DENGAN PASSWORD DATABASE INFINITYFREE TERBARU
+            $this->password = "MASUKKAN_PASSWORD_INFINITYFREE";
+
             $this->dbname = "if0_43721320_db_kas_mahasiswa";
         }
 
+        // KONEKSI DATABASE
         try {
             $this->db = new PDO(
                 "mysql:host={$this->servername};port={$this->port};dbname={$this->dbname};charset=utf8mb4",
@@ -51,17 +60,21 @@ class Database
 
         } catch (PDOException $e) {
             error_log("Koneksi database gagal: " . $e->getMessage());
+
             die("Koneksi database gagal. Periksa konfigurasi database.");
         }
     }
 
+    // MENAMPILKAN SEMUA DATA
     public function show($tabel)
     {
         $query = $this->db->prepare("SELECT * FROM $tabel");
         $query->execute();
+
         return $query->fetchAll();
     }
 
+    // MENAMPILKAN DATA BERDASARKAN KONDISI
     public function getWhere($tabel, $where)
     {
         $a = 0;
@@ -80,6 +93,7 @@ class Database
         return $query->fetchAll();
     }
 
+    // MENGAMBIL SATU DATA
     public function get($tabel, $where)
     {
         $a = 0;
@@ -98,6 +112,7 @@ class Database
         return $query->fetch();
     }
 
+    // MENGHITUNG DATA
     public function countWhere($tabel, $where)
     {
         $a = 0;
@@ -118,6 +133,7 @@ class Database
         return $query->rowCount();
     }
 
+    // MENGHAPUS DATA
     public function del($tabel, $where)
     {
         $a = 0;
@@ -138,6 +154,7 @@ class Database
         return $query->rowCount();
     }
 
+    // MENAMBAHKAN DATA
     public function insert($table, $data = [])
     {
         try {
@@ -164,10 +181,12 @@ class Database
             return 1;
 
         } catch (PDOException $e) {
+            error_log("Insert gagal: " . $e->getMessage());
             return 0;
         }
     }
 
+    // MEMPERBARUI DATA
     public function save($tabel, $setvals = [], $condition = [])
     {
         try {
@@ -198,10 +217,12 @@ class Database
             return 1;
 
         } catch (Exception $e) {
+            error_log("Update gagal: " . $e->getMessage());
             return 0;
         }
     }
 
+    // MENJALANKAN QUERY SQL
     public function sql($sql)
     {
         $query = $this->db->prepare($sql);
