@@ -5,11 +5,7 @@ session_start();
 require_once __DIR__ . '/../config/koneksi.php';
 
 // Deteksi alamat dasar proyek
-$scriptDir = str_replace(
-    '\\',
-    '/',
-    dirname($_SERVER['SCRIPT_NAME'])
-);
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
 
 $baseProject = rtrim(
     str_replace('\\', '/', dirname($scriptDir)),
@@ -38,33 +34,34 @@ $total_dibayar = 0;
 $sisa_tagihan = 0;
 
 try {
-    // Gunakan koneksi database dari config
+    // Koneksi database
     $database = new Database();
     $pdo = $database->getConnection();
 
-    // Ambil NIM dari session
-    $nim = $_SESSION['nim'] ?? '';
+    // AMBIL ID USER DARI SESSION LOGIN
+    $id_user = (int)($_SESSION['id_user'] ?? 0);
 
-    if (empty($nim)) {
-        die("NIM pada session tidak ditemukan. Silakan login kembali.");
+    if ($id_user <= 0) {
+        die("ID pengguna tidak ditemukan. Silakan logout dan login kembali.");
     }
 
-    // Ambil data profil mahasiswa
+    // Ambil data profil berdasarkan ID USER
     $stmt = $pdo->prepare("
         SELECT id_user, nim, nama_lengkap, no_hp
         FROM users
-        WHERE nim = :nim
+        WHERE id_user = :id_user
+        AND role = 'mahasiswa'
         LIMIT 1
     ");
 
     $stmt->execute([
-        'nim' => $nim
+        'id_user' => $id_user
     ]);
 
-    $mahasiswa = $stmt->fetch();
+    $mahasiswa = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$mahasiswa) {
-        die("Data profil mahasiswa tidak ditemukan di database.");
+        die("Data mahasiswa tidak ditemukan. Periksa akun yang digunakan untuk login.");
     }
 
     $nama = $mahasiswa['nama_lengkap'];
@@ -115,11 +112,11 @@ try {
         'id_user' => $id_user
     ]);
 
-    $ringkasan = $stmt->fetch();
+    $ringkasan = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $total_tagihan = (int) $ringkasan['total_tagihan'];
-    $total_dibayar = (int) $ringkasan['total_dibayar'];
-    $sisa_tagihan = (int) $ringkasan['sisa_tunggakan'];
+    $total_tagihan = (int)$ringkasan['total_tagihan'];
+    $total_dibayar = (int)$ringkasan['total_dibayar'];
+    $sisa_tagihan = (int)$ringkasan['sisa_tunggakan'];
 
 } catch (PDOException $e) {
     error_log("Gagal mengambil data dashboard: " . $e->getMessage());
